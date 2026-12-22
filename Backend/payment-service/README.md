@@ -14,7 +14,8 @@ Spring Boot 3.3 / Java 17 / Spring Data JPA / MySQL / RabbitMQ. Implémente la s
 5. F5 (« PaymentServiceApplication ») ou `./mvnw spring-boot:run`.
    Sans MySQL : `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2`.
 
-Le service écoute sur http://localhost:8085. Tests : `./mvnw test` (H2, fournisseur et RabbitMQ simulés).
+Le service écoute sur http://localhost:8084 et s'enregistre dans Eureka sous le nom `payment-service`
+(lancer d'abord `Backend/eureka-server`, dashboard http://localhost:8761). Tests : `./mvnw test` (H2, fournisseur et RabbitMQ simulés).
 Voir `requests.http` pour tester l'API à la main.
 
 ## Paiement sandbox (simulateur intégré)
@@ -32,10 +33,11 @@ et adapter `provider/HttpPaymentProviderClient`.
 | Variable | Défaut | Rôle |
 |---|---|---|
 | `PAYMENT_WEBHOOK_SECRET` | `dev-webhook-secret-change-me` | Secret HMAC du webhook (à changer hors dev) |
-| `PAYMENT_PROVIDER_URL` | `http://localhost:8085/sandbox` | URL du fournisseur |
+| `PAYMENT_PROVIDER_URL` | `http://localhost:8084/sandbox` | URL du fournisseur |
 | `PAYMENT_SIMULATOR_ENABLED` | `true` | Active le fournisseur simulé |
 | `RABBIT_HOST` / `RABBIT_USER` / `RABBIT_PASSWORD` | `localhost` / `guest` / `guest` | RabbitMQ |
-| `EUREKA_ENABLED` / `CONFIG_ENABLED` | `false` | Eureka et Config Server |
+| `EUREKA_ENABLED` | `true` | Enregistrement dans l'Eureka Server de l'équipe (`EUREKA_URL`, défaut `http://localhost:8761/eureka`) |
+| `CONFIG_ENABLED` | `false` | Config Server |
 
 ## API (doc 5.5.3)
 | Méthode | URI | Appelant | Codes |
