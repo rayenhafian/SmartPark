@@ -2,6 +2,7 @@ package com.smartpark.payment.controller;
 
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -161,7 +162,7 @@ class PaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"));
         mvc.perform(get("/api/payments/" + paymentRef + "/invoice").with(driver(DRIVER)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.invoiceNumber", startsWith("INV-")));
+                                .andExpect(jsonPath("$.invoiceNumber", org.hamcrest.Matchers.startsWith("INV-")));
         verify(rabbit, atLeastOnce()).invoke(any());
     }
 
