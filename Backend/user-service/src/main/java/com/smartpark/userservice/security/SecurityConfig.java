@@ -32,6 +32,8 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/actuator/info",
                             "/actuator/metrics/**", "/actuator/loggers/**").permitAll()
                     .requestMatchers("/actuator/**").hasRole("ADMIN")
+                    // Chapitre 5 : Swagger UI et contrat OpenAPI publics (lus aussi par le portail de la Gateway)
+                    .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                     .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtConverter())));
         return http.build();
