@@ -10,6 +10,14 @@ Spring Boot 3.3 / Java 17 / Spring Data JPA / MySQL. Implémente la section 5.1 
 
 Le service écoute sur http://localhost:8081. Voir `requests.http` pour tester l'API.
 
+## Chapitre 5 — API Gateway et Swagger
+- Swagger UI de MS1 : http://localhost:8081/swagger-ui.html — contrat : http://localhost:8081/v3/api-docs
+- Via la Gateway (port 8085) : `/api/users/**` et `/api/vehicles/**` → `lb://user-service`
+- Portail unifié : http://localhost:8085/swagger-ui.html (choisir **user-service** en haut à droite)
+- Bouton **Authorize** : coller le JWT Keycloak (sans « Bearer »)
+- Deux instances pour le load balancing : configurations VS Code « MS1 - port 8081 » et « MS1 - port 8091 »
+- `/v3/api-docs/**` et `/swagger-ui/**` sont publics ; toutes les routes `/api/**` exigent toujours un JWT
+
 ## Chapitre 4 — Eureka et Actuator
 Ordre de démarrage : MySQL → Eureka Server (8761) → MS1.
 
@@ -39,3 +47,4 @@ Indicateurs personnalisés (package `health/`) :
 - `security/` JWT Keycloak (rôles realm_access → ROLE_ADMIN) + règle « sub = keycloakId », sinon 403
 - `exception/` format d'erreur JSON de la doc
 - `health/` HealthIndicator personnalisés (chapitre 4)
+- `config/OpenApiConfig.java` contrat OpenAPI + schéma JWT (chapitre 5)

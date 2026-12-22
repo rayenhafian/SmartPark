@@ -76,3 +76,19 @@ Content-Type: application/json
 ### Registre Eureka : instance USER-SERVICE
 GET http://localhost:8761/eureka/apps/USER-SERVICE
 Accept: application/json
+
+### ===================== Chapitre 5 : via l'API Gateway (8085) =====================
+@gateway = http://localhost:8085
+
+### Contrat OpenAPI de MS1 relayé par la Gateway (public, 200)
+GET {{gateway}}/user-service/v3/api-docs
+
+### Validation d'un conducteur via la Gateway (JWT requis)
+GET {{gateway}}/api/users/keycloak/REMPLACE_PAR_SUB/validation
+Authorization: Bearer {{token}}
+
+### Sans token : 401 renvoyé par MS1 (preuve que la Gateway a bien routé)
+GET {{gateway}}/api/users/1
+
+### Routes chargées par la Gateway
+GET {{gateway}}/actuator/gateway/routes
