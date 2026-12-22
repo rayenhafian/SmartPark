@@ -9,4 +9,5 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, Long> 
     boolean existsByKeycloakId(String keycloakId);
     boolean existsByEmail(String email);
     boolean existsByEmailAndIdNot(String email, Long id);
+    long countByActiveTrue();
 }

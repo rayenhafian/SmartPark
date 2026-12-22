@@ -8,8 +8,28 @@ Spring Boot 3.3 / Java 17 / Spring Data JPA / MySQL. Implémente la section 5.1 
 3. Keycloak : un realm `smartpark` avec un rôle `ADMIN` (variable `KEYCLOAK_ISSUER_URI` si l'URL diffère).
 4. F5 (configuration « UserServiceApplication ») ou `./mvnw spring-boot:run` / `mvn spring-boot:run`.
 
-Le service écoute sur http://localhost:8081. Eureka et Config Server sont désactivés par défaut
-(`EUREKA_ENABLED=true` / `CONFIG_ENABLED=true` pour les activer). Voir `requests.http` pour tester l'API.
+Le service écoute sur http://localhost:8081. Voir `requests.http` pour tester l'API.
+
+## Chapitre 4 — Eureka et Actuator
+Ordre de démarrage : MySQL → Eureka Server (8761) → MS1.
+
+- MS1 s'enregistre dans Eureka sous le nom **USER-SERVICE** (`spring.application.name=user-service`).
+  C'est ce nom qu'utilisent la Gateway (`lb://user-service`) et MS4 (`@FeignClient("user-service")`).
+- Sans Eureka : `EUREKA_ENABLED=false`. Config Server reste désactivé (`CONFIG_ENABLED=true` pour l'activer).
+- Deuxième instance : `PORT=8091` (ou `-Dserver.port=8091`) → deux instances `user-service:8081` et `user-service:8091`.
+- `eureka.client.healthcheck.enabled=true` : Eureka reçoit le vrai statut de `/actuator/health`.
+  Arrêter MySQL → MS1 passe **DOWN** dans le dashboard → MS4 ne l'appelle plus.
+
+| Endpoint | Accès | Contenu |
+|---|---|---|
+| `/actuator/health` | public | db, diskSpace, ping, discoveryComposite, **userData** (indicateur personnalisé) |
+| `/actuator/info` | public | nom, version, description, équipe, Java |
+| `/actuator/metrics` | public (GET) | `jvm.memory.used`, `http.server.requests`… |
+| `/actuator/loggers` | GET public, POST rôle ADMIN | changer le niveau de log sans redémarrer |
+
+Indicateurs personnalisés (package `health/`) :
+- `userData` : lit `user_db` (nombre de profils, profils actifs) ; DOWN si la lecture échoue.
+- `keycloak` : vérifie que Keycloak répond ; activé avec `KEYCLOAK_HEALTH_ENABLED=true`.
 
 ## Structure
 - `entity/` UserProfile, Vehicle (1—N)
@@ -18,3 +38,4 @@ Le service écoute sur http://localhost:8081. Eureka et Config Server sont désa
 - `controller/` endpoints de la section 5.1.3
 - `security/` JWT Keycloak (rôles realm_access → ROLE_ADMIN) + règle « sub = keycloakId », sinon 403
 - `exception/` format d'erreur JSON de la doc
+- `health/` HealthIndicator personnalisés (chapitre 4)
