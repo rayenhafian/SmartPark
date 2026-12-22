@@ -1,7 +1,7 @@
 ### SmartPark — MS5 Payment Service (extension VS Code « REST Client »)
 ### 1. Récupérer un token Keycloak (utilisateur conducteur du realm smartpark)
 @kc = http://localhost:8080/realms/smartpark/protocol/openid-connect/token
-@host = http://localhost:8085
+@host = http://localhost:8084
 @token = COLLER_LE_ACCESS_TOKEN_ICI
 @sub = COLLER_LE_SUB_DU_TOKEN_ICI
 
