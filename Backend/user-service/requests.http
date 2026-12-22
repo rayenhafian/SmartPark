@@ -1,0 +1,78 @@
+### Extension "REST Client" (humao.rest-client) : cliquer sur "Send Request"
+### Récupérer un token Keycloak puis le coller ici
+@token = COLLE_TON_JWT_ICI
+@host = http://localhost:8081
+
+### Créer un profil (le keycloakId est pris dans le sub du JWT)
+POST {{host}}/api/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "firstName": "Aymen",
+  "lastName": "Test",
+  "email": "aymen@test.com",
+  "phone": "21612345678",
+  "preferences": "{\"lang\":\"fr\",\"notifications\":true}"
+}
+
+### Consulter un profil
+GET {{host}}/api/users/1
+Authorization: Bearer {{token}}
+
+### Ajouter un véhicule
+POST {{host}}/api/users/1/vehicles
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "plateNumber": "123 TUN 4567",
+  "brand": "Peugeot",
+  "model": "208",
+  "color": "Gris"
+}
+
+### Lister les véhicules
+GET {{host}}/api/users/1/vehicles
+Authorization: Bearer {{token}}
+
+### Validation du conducteur (appel de MS4)
+GET {{host}}/api/users/keycloak/REMPLACE_PAR_SUB/validation
+Authorization: Bearer {{token}}
+
+### Désactiver un compte (ADMIN)
+PATCH {{host}}/api/users/1/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "active": false }
+
+### ===================== Chapitre 4 : Actuator =====================
+### Santé (db, diskSpace, ping, discoveryComposite, userData)
+GET {{host}}/actuator/health
+
+### Infos affichées par le lien de l'instance dans Eureka
+GET {{host}}/actuator/info
+
+### Liste des métriques
+GET {{host}}/actuator/metrics
+
+### Nombre de requêtes HTTP traitées (COUNT, TOTAL_TIME, MAX)
+GET {{host}}/actuator/metrics/http.server.requests
+
+### Seulement les réponses 200
+GET {{host}}/actuator/metrics/http.server.requests?tag=status:200
+
+### Niveau de log actuel du package de MS1
+GET {{host}}/actuator/loggers/com.smartpark.userservice
+
+### Passer en DEBUG sans redémarrer (rôle ADMIN requis)
+POST {{host}}/actuator/loggers/com.smartpark.userservice
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "configuredLevel": "DEBUG" }
+
+### Registre Eureka : instance USER-SERVICE
+GET http://localhost:8761/eureka/apps/USER-SERVICE
+Accept: application/json
