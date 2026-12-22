@@ -1,0 +1,454 @@
+{
+  "info": {
+    "name": "Atelier API Gateway - SmartPark",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chapitre 5 : chaque requête passe par la Gateway (http://localhost:8085). Renseigner la variable token avec un JWT Keycloak pour les requêtes /api/**."
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "token",
+      "value": "COLLE_TON_JWT_ICI"
+    },
+    {
+      "key": "keycloakId",
+      "value": "REMPLACE_PAR_SUB"
+    }
+  ],
+  "item": [
+    {
+      "name": "MS1 - user-service",
+      "item": [
+        {
+          "name": "Contrat OpenAPI user-service (via Gateway)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/user-service/v3/api-docs",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "user-service",
+                "v3",
+                "api-docs"
+              ]
+            },
+            "description": "Public : 200 si le service est démarré et inscrit dans Eureka.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Valider un conducteur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200 ou 404\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 404]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/api/users/keycloak/{{keycloakId}}/validation",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "keycloak",
+                "{{keycloakId}}",
+                "validation"
+              ]
+            },
+            "description": "200 si le profil existe, 404 sinon. JWT requis.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sans token -> 401 (routage OK, MS1 refuse)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 401\", function () { pm.expect(pm.response.code).to.be.oneOf([401]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/api/users/1",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "1"
+              ]
+            },
+            "description": "Prouve que la Gateway a bien transmis la requête à MS1, qui exige un JWT.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MS3 - parking-info-service",
+      "item": [
+        {
+          "name": "Contrat OpenAPI parking-info-service (via Gateway)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/parking-info-service/v3/api-docs",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "parking-info-service",
+                "v3",
+                "api-docs"
+              ]
+            },
+            "description": "Public : 200 si le service est démarré et inscrit dans Eureka.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Rechercher des parkings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/api/parkings?city=Tunis&page=0&size=10",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "parkings"
+              ],
+              "query": [
+                {
+                  "key": "city",
+                  "value": "Tunis"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MS4 - reservation-service",
+      "item": [
+        {
+          "name": "Contrat OpenAPI reservation-service (via Gateway)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/reservation-service/v3/api-docs",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "reservation-service",
+                "v3",
+                "api-docs"
+              ]
+            },
+            "description": "Public : 200 si le service est démarré et inscrit dans Eureka.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Mes réservations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/api/reservations/me",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "reservations",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MS5 - payment-service",
+      "item": [
+        {
+          "name": "Contrat OpenAPI payment-service (via Gateway)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/payment-service/v3/api-docs",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "payment-service",
+                "v3",
+                "api-docs"
+              ]
+            },
+            "description": "Public : 200 si le service est démarré et inscrit dans Eureka.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Mes paiements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/api/payments/me",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gateway",
+      "item": [
+        {
+          "name": "Routes chargées",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/actuator/gateway/routes",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "actuator",
+                "gateway",
+                "routes"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Blocage interne non exposé -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut attendu : 404\", function () { pm.expect(pm.response.code).to.be.oneOf([404]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway}}/api/holds/1",
+              "host": [
+                "{{gateway}}"
+              ],
+              "path": [
+                "api",
+                "holds",
+                "1"
+              ]
+            },
+            "description": "Les blocages sont réservés à MS4 (OpenFeign).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
