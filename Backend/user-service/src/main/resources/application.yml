@@ -1,0 +1,77 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    # Nom d'enregistrement dans Eureka : la Gateway route vers lb://user-service et MS4 appelle @FeignClient("user-service")
+    name: user-service
+  config:
+    # Config Server optionnel : si absent, MS1 démarre avec cette configuration locale de secours
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/user_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}
+
+# ---------- Chapitre 4 : Eureka (Discovery Server) ----------
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Transmettre à Eureka le statut de /actuator/health : MS1 passe DOWN si MySQL tombe
+    healthcheck:
+      enabled: true
+  instance:
+    # En local : le lien du dashboard pointe vers http://localhost:8081 (une IP de carte réseau virtuelle
+    # - VirtualBox, WSL, VPN - peut rendre le lien inaccessible). En Docker : EUREKA_PREFER_IP=true
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_HOSTNAME:localhost}
+    # Identifiant lisible et unique par port (plusieurs instances : PORT=8091)
+    instance-id: ${spring.application.name}:${server.port}
+
+# ---------- Chapitre 4 : Observabilité (Spring Boot Actuator) ----------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers
+  endpoint:
+    health:
+      # Détail des composants (db, diskSpace, ping, userData…). En production : when-authorized
+      show-details: always
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+
+# Contenu de /actuator/info (lien de l'instance dans le dashboard Eureka)
+info:
+  app:
+    name: user-service
+    version: 0.0.1-SNAPSHOT
+    description: SmartPark MS1 - profils conducteurs, véhicules et validation du conducteur pour MS4
+    team: Rayen Hafian, Nour Khemissi, Neirouz Ghabri, Mohamed Aziz Khaldi
+    database: MySQL user_db (Database per Service)
+
+smartpark:
+  health:
+    # Indicateur personnalisé "keycloak" : MS1 ne peut valider aucun JWT si Keycloak est injoignable.
+    # Désactivé par défaut pour pouvoir tester sans Keycloak ; KEYCLOAK_HEALTH_ENABLED=true pour l'activer.
+    keycloak:
+      enabled: ${KEYCLOAK_HEALTH_ENABLED:false}

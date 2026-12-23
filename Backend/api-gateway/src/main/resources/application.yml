@@ -1,0 +1,148 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: api-gateway
+  # Chapitre 8 : tokens émis par Keycloak, realm partagé "smartpark" (Backend/keycloak)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}
+  cloud:
+    gateway:
+      # ---------- CORS : le frontend Angular (localhost:4200) n'appelle QUE la Gateway ----------
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "http://localhost:4200"
+            allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+            allowedHeaders: "*"
+            allowCredentials: true
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials
+
+      # ---------- Partie 3 : configuration DYNAMIQUE (lb:// = nom Eureka, load balancing automatique) ----------
+      # Le header Authorization (JWT Keycloak) est transmis tel quel : chaque microservice vérifie le token.
+      routes:
+        # Endpoints internes : appelés UNIQUEMENT par MS4 via OpenFeign, jamais exposés au client (doc 5.3.3)
+        - id: blocages-internes
+          order: -1
+          uri: no://op
+          predicates:
+            - Path=/api/holds/**,/api/parkings/*/holds/**
+          filters:
+            - SetStatus=404
+
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/users/**,/api/vehicles/**
+
+        - id: parking-info-service
+          uri: lb://parking-info-service
+          predicates:
+            - Path=/api/parkings/**,/api/spots/**,/api/sensors/**
+
+        - id: reservation-service
+          uri: lb://reservation-service
+          predicates:
+            - Path=/api/reservations/**
+
+        # MS5 : seules la consultation (GET) et le webhook du fournisseur passent par la Gateway.
+        # L'initiation (POST /api/payments) et les remboursements restent réservés à MS4 (doc 5.5.3).
+        - id: payment-service-lecture
+          uri: lb://payment-service
+          predicates:
+            - Path=/api/payments/**
+            - Method=GET
+        - id: payment-service-webhook
+          uri: lb://payment-service
+          predicates:
+            - Path=/api/payments/webhook
+            - Method=POST
+
+        # ---------- Partie 4 : documentation OpenAPI de chaque microservice, relayée par la Gateway ----------
+        # /user-service/v3/api-docs  ->  lb://user-service/v3/api-docs
+        - id: docs-user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/user-service/v3/api-docs
+          filters:
+            - RewritePath=/user-service/(?<segment>.*), /$\{segment}
+        - id: docs-parking-info-service
+          uri: lb://parking-info-service
+          predicates:
+            - Path=/parking-info-service/v3/api-docs
+          filters:
+            - RewritePath=/parking-info-service/(?<segment>.*), /$\{segment}
+        - id: docs-reservation-service
+          uri: lb://reservation-service
+          predicates:
+            - Path=/reservation-service/v3/api-docs
+          filters:
+            - RewritePath=/reservation-service/(?<segment>.*), /$\{segment}
+        - id: docs-payment-service
+          uri: lb://payment-service
+          predicates:
+            - Path=/payment-service/v3/api-docs
+          filters:
+            - RewritePath=/payment-service/(?<segment>.*), /$\{segment}
+
+# ---------- Eureka ----------
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    register-with-eureka: true
+    fetch-registry: true
+    # Rafraîchir la liste des instances toutes les 5 s (défaut 30 s) : utile pour voir le load balancing
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: false
+    hostname: localhost
+    instance-id: ${spring.application.name}:${server.port}
+
+# ---------- Partie 4 : portail Swagger unifié -> http://localhost:8085/swagger-ui.html ----------
+springdoc:
+  swagger-ui:
+    urls-primary-name: user-service
+    urls:
+      - name: user-service
+        url: /user-service/v3/api-docs
+      - name: parking-info-service
+        url: /parking-info-service/v3/api-docs
+      - name: reservation-service
+        url: /reservation-service/v3/api-docs
+      - name: payment-service
+        url: /payment-service/v3/api-docs
+
+# Smartpark : stratégie Random pour user-service (Partie 3, question 3). false = Round Robin par défaut.
+smartpark:
+  loadbalancer:
+    user-service-random: ${USER_SERVICE_RANDOM:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+
+info:
+  app:
+    name: api-gateway
+    description: SmartPark - point d'entrée unique (Spring Cloud Gateway)
+
+# ---------- Partie 3, question 2 : visualiser le routage ----------
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.cloud.gateway.route.RouteDefinitionRouteLocator: INFO
+    org.springframework.cloud.gateway.filter.GatewayMetricsFilter: INFO
+    reactor.netty.http.client: INFO
+    # Ligne lisible "[LB] route=... -> instance ..." écrite par InstanceLoggingFilter
+    com.smartpark.gateway: INFO
