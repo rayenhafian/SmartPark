@@ -54,6 +54,8 @@ payment:
     # Fournisseur simulé (données clairement identifiées comme simulées)
     enabled: ${PAYMENT_SIMULATOR_ENABLED:true}
     webhook-url: ${PAYMENT_SIMULATOR_WEBHOOK_URL:http://localhost:8084/api/payments/webhook}
+    # Adresse de la page de paiement vue par le navigateur (même valeur en local et en Docker : port 8084 publié)
+    public-url: ${PAYMENT_SIMULATOR_PUBLIC_URL:http://localhost:8084}
   scheduler:
     poll-after: 5m          # interroger le fournisseur après 5 min sans webhook
     expire-after: 15m       # FAILED (expiration) après 15 min

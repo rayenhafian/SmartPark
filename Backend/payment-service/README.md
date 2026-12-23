@@ -7,8 +7,8 @@ Spring Boot 3.3 / Java 17 / Spring Data JPA / MySQL / RabbitMQ. Implémente la s
 1. Installer le « Extension Pack for Java » et le « Spring Boot Extension Pack ».
 2. MySQL : démarrer MySQL dans XAMPP (port 3306). Par défaut le service se connecte avec `root` sans mot de passe et crée
    `payment_db` tout seul. Autre compte : variables `DB_USER` / `DB_PASSWORD`.
-   Avec Docker : `docker compose up -d` (MySQL + RabbitMQ).
-3. RabbitMQ sur `localhost:5672` (`docker compose up -d rabbitmq`). Le service démarre aussi sans RabbitMQ :
+   Avec Docker : voir la section « Chapitre 9 » (docker-compose.yml à la racine du dépôt).
+3. RabbitMQ sur `localhost:5672`. Le service démarre aussi sans RabbitMQ :
    les événements sont alors republiés automatiquement quand il revient.
 4. Keycloak : realm partagé `smartpark` (`Backend/keycloak`, voir « Chapitre 8 »). Variable `KEYCLOAK_ISSUER_URI` si l'URL diffère.
 5. F5 (« PaymentServiceApplication ») ou `./mvnw spring-boot:run`.
@@ -107,6 +107,20 @@ Ordre de lancement : XAMPP MySQL → Eureka (8761) → payment-service (8084) �
 - La Gateway rejette déjà toute requête sans JWT (401) ; MS5 revérifie le token.
 - Test Postman : collection `Backend/api-gateway/postman`, « 0 - Keycloak » → « Obtenir un token (conducteur1) »,
   puis `GET http://localhost:8085/api/payments/me` → 200 (liste vide au départ). Sans token → 401.
+
+## Chapitre 9 : Docker
+MS5 est lancé par le `docker-compose.yml` **à la racine du dépôt** (profil `full`), avec MySQL, Keycloak,
+RabbitMQ, Eureka et la Gateway. Il n'y a plus de docker-compose dans ce dossier.
+
+```
+docker compose --profile full up -d --build      # depuis la racine du dépôt
+docker compose logs -f payment-service
+```
+- Image : `Dockerfile` en deux étapes (Maven compile dans le conteneur, puis JRE 17 seul), port **8084**.
+- Le compose passe les adresses Docker par variables d'environnement (`SPRING_DATASOURCE_URL` → `mysql:3306/payment_db`,
+  `SPRING_RABBITMQ_HOST` → `rabbitmq`, Eureka, Keycloak) : `application.yml` reste valable en local.
+- Simulateur : la page de paiement reste sur http://localhost:8084/sandbox/... (`PAYMENT_SIMULATOR_PUBLIC_URL`),
+  même quand MS4 appelle MS5 par son nom de conteneur.
 
 ## Pour MS4 (Nour) et MS2 : événements RabbitMQ
 Exchange topic **`smartpark.payment.events`**, messages JSON :
