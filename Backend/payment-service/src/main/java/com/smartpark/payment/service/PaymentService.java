@@ -62,7 +62,7 @@ public class PaymentService {
     // ------------------------------------------------------------------ Initiation (appel de MS4)
 
     public InitiationResult initiate(InitiatePaymentRequest req) {
-        access.checkOwnerAdminOrService(req.driverKeycloakId());
+        access.checkOwnerOrAdmin(req.driverKeycloakId());
         String currency = req.currency().toUpperCase();
 
         // Idempotence : une reservationRef déjà connue retourne le paiement existant (200)
@@ -122,7 +122,7 @@ public class PaymentService {
             if (p.getAmount().compareTo(req.amount()) != 0 || !p.getCurrency().equals(currency)) {
                 throw new ConflictException("Un paiement existe déjà pour cette réservation avec un autre montant");
             }
-            access.checkOwnerAdminOrService(p.getDriverKeycloakId());
+            access.checkOwnerOrAdmin(p.getDriverKeycloakId());
             return InitiatePaymentResponse.from(p);
         }));
     }
@@ -145,7 +145,7 @@ public class PaymentService {
         record Pending(Long refundId, String refundRef, String providerReference, BigDecimal amount) {}
         Pending pending = tx.execute(s -> {
             Payment p = find(paymentRef);
-            access.checkOwnerAdminOrService(p.getDriverKeycloakId());
+            access.checkOwnerOrAdmin(p.getDriverKeycloakId());
             if (p.getStatus() != PaymentStatus.SUCCEEDED && p.getStatus() != PaymentStatus.PARTIALLY_REFUNDED) {
                 throw new ConflictException("Paiement non remboursable (statut " + p.getStatus() + ")");
             }

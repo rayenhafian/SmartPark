@@ -30,7 +30,7 @@ public class PaymentController {
 
     @PostMapping
     @Operation(summary = "Initier un paiement pour une réservation (réservé à MS4)",
-            description = "Appelé par MS4 via OpenFeign avec le token du conducteur ou un compte de service (rôle SERVICE). "
+            description = "Appelé par MS4 via OpenFeign avec le token du conducteur, ou un compte de service Keycloak (rôle ADMIN). "
                     + "Non routé par la Gateway : à tester sur http://localhost:8084. "
                     + "Idempotent sur reservationRef : une demande répétée retourne le paiement existant (200).")
     @ApiResponse(responseCode = "201", description = "Paiement créé (PENDING) avec paymentRef et checkoutUrl")

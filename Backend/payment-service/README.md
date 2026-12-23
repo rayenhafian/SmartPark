@@ -10,7 +10,7 @@ Spring Boot 3.3 / Java 17 / Spring Data JPA / MySQL / RabbitMQ. Implémente la s
    Avec Docker : `docker compose up -d` (MySQL + RabbitMQ).
 3. RabbitMQ sur `localhost:5672` (`docker compose up -d rabbitmq`). Le service démarre aussi sans RabbitMQ :
    les événements sont alors republiés automatiquement quand il revient.
-4. Keycloak : realm `smartpark` avec les rôles `ADMIN` et `SERVICE` (variable `KEYCLOAK_ISSUER_URI` si l'URL diffère).
+4. Keycloak : realm partagé `smartpark` (`Backend/keycloak`, voir « Chapitre 8 »). Variable `KEYCLOAK_ISSUER_URI` si l'URL diffère.
 5. F5 (« PaymentServiceApplication ») ou `./mvnw spring-boot:run`.
    Sans MySQL : `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2`.
 
@@ -51,7 +51,7 @@ et adapter `provider/HttpPaymentProviderClient`.
 | POST | `/api/payments/webhook` | fournisseur (signature HMAC, sans JWT) | 200, 400, 401, 404 |
 
 La Gateway ne doit router que les GET (consultation). Initiation et remboursement sont appelés par MS4 via OpenFeign
-avec le token du conducteur, ou avec un compte de service Keycloak portant le rôle `SERVICE`
+avec le token du conducteur, ou avec le compte de service Keycloak du client `api-gateway` (rôle `ADMIN`)
 (ex. remboursement déclenché par une tâche planifiée de MS4).
 
 ## Chapitre 5 : documentation OpenAPI / Swagger
@@ -77,7 +77,7 @@ Ordre de lancement : XAMPP MySQL → Eureka (8761) → payment-service (8084) �
   `GET /api/users/keycloak/{keycloakId}/validation` **par son nom Eureka**, sans URL ni port en dur.
 - Utilisé à l'initiation d'un paiement (`service/DriverVerifier`) : un conducteur inexistant ou désactivé → **403**,
   aucun paiement créé. Contrôle complémentaire de celui de MS4.
-- Le JWT de la requête est transmis à MS1 (`client/FeignConfig`). Appel par ADMIN ou compte `SERVICE` :
+- Le JWT de la requête est transmis à MS1 (`client/FeignConfig`). Appel par ADMIN ou compte de service :
   pas de contrôle (MS1 n'autorise que le conducteur lui-même, et MS4 a déjà validé).
 - Délais : connexion 2 s, réponse 5 s. MS1 injoignable → **503**, le conducteur n'est jamais considéré valide par défaut.
 - Désactivable : `PAYMENT_DRIVER_CHECK_ENABLED=false` (ex. tester MS5 seul, sans MS1).
@@ -93,6 +93,20 @@ Ordre de lancement : XAMPP MySQL → Eureka (8761) → payment-service (8084) �
   si RabbitMQ est indisponible : aucun résultat perdu. `eventId` déterministe pour dédoublonner côté consommateur.
 - Vérifier : console http://localhost:15672 (guest / guest) → Queues → `reservation.payment-events` reçoit un message
   après un paiement (bouton « Payer » du simulateur).
+
+## Chapitre 8 : sécurité Keycloak
+- Realm partagé `smartpark` (`Backend/keycloak/smartpark-realm.json`) : rôles `ADMIN`, `USER`, `SENSOR`.
+  Comptes de dev : `admin/admin`, `conducteur1/conducteur1`, `conducteur2/conducteur2`.
+- MS5 est un OAuth2 Resource Server : `issuer-uri` = `${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}`,
+  rôles lus dans `realm_access.roles` → `ROLE_ADMIN`, `ROLE_USER`… (même converter que MS1).
+- Règles : un conducteur ne voit que ses paiements (`sub` = `driverKeycloakId`, sinon 403) ;
+  `GET /api/payments` → `@PreAuthorize("hasRole('ADMIN')")` ; appels de service (MS4 sans token conducteur) :
+  compte de service du client `api-gateway` (rôle `ADMIN`).
+- Publics : `POST /api/payments/webhook` (signature HMAC), Swagger, `GET /actuator/health|info|metrics`.
+  Le reste d'Actuator est réservé à `ADMIN`.
+- La Gateway rejette déjà toute requête sans JWT (401) ; MS5 revérifie le token.
+- Test Postman : collection `Backend/api-gateway/postman`, « 0 - Keycloak » → « Obtenir un token (conducteur1) »,
+  puis `GET http://localhost:8085/api/payments/me` → 200 (liste vide au départ). Sans token → 401.
 
 ## Pour MS4 (Nour) et MS2 : événements RabbitMQ
 Exchange topic **`smartpark.payment.events`**, messages JSON :

@@ -343,10 +343,26 @@ class PaymentFlowIntegrationTest {
 
     @Test
     void serviceAccountSkipsDriverCheck() throws Exception {
+        // compte de service du client api-gateway (realm smartpark) : rôle ADMIN
         mvc.perform(post("/api/payments")
-                        .with(jwt().jwt(j -> j.subject("ms4-service")).authorities(new SimpleGrantedAuthority("ROLE_SERVICE")))
+                        .with(jwt().jwt(j -> j.subject("service-account-api-gateway")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
                         .contentType(MediaType.APPLICATION_JSON).content(initBody(newId(), "9.0")))
                 .andExpect(status().isCreated());
         verify(users, never()).validateDriver(anyString());
+    }
+    // ---------- Chapitre 8 : rôles du realm smartpark ----------
+
+    @Test
+    void unknownRoleCannotPayForAnotherDriver() throws Exception {
+        // l'ancien rôle SERVICE n'existe pas dans le realm : il ne donne aucun droit
+        mvc.perform(post("/api/payments")
+                        .with(jwt().jwt(j -> j.subject("x")).authorities(new SimpleGrantedAuthority("ROLE_SERVICE")))
+                        .contentType(MediaType.APPLICATION_JSON).content(initBody(newId(), "9.0")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void actuatorReadIsPublic() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }
 }
