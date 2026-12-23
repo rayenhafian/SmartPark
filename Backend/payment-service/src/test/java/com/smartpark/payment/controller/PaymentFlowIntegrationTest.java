@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartpark.payment.client.UserServiceClient;
+import com.smartpark.payment.client.UserServiceClient.DriverValidation;
 import com.smartpark.payment.entity.PaymentStatus;
 import com.smartpark.payment.exception.ProviderUnavailableException;
 import com.smartpark.payment.provider.PaymentProviderClient;
@@ -17,6 +19,7 @@ import com.smartpark.payment.provider.PaymentProviderClient.ProviderInitResult;
 import com.smartpark.payment.provider.PaymentProviderClient.ProviderRefundResult;
 import com.smartpark.payment.repository.PaymentRepository;
 import com.smartpark.payment.security.WebhookSignatureVerifier;
+import feign.FeignException;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +52,7 @@ class PaymentFlowIntegrationTest {
     @MockBean PaymentProviderClient provider;
     @MockBean RabbitTemplate rabbit;
     @MockBean JwtDecoder jwtDecoder;
+    @MockBean UserServiceClient users;
 
     @BeforeEach
     void providerAcceptsInitiation() {
@@ -56,6 +60,8 @@ class PaymentFlowIntegrationTest {
                 new ProviderInitResult("tx_" + UUID.randomUUID().toString().substring(0, 8),
                         "https://sandbox.test/checkout"));
         when(provider.refund(anyString(), anyString(), any())).thenReturn(new ProviderRefundResult("re_1", "SUCCEEDED"));
+        when(users.validateDriver(anyString())).thenAnswer(inv ->
+                new DriverValidation(12L, inv.getArgument(0), true, true));
     }
 
     private static JwtRequestPostProcessor driver(String sub) {
@@ -285,5 +291,62 @@ class PaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.paths['/api/payments/{paymentRef}/invoice'].get").exists())
                 // le simulateur sandbox reste hors du contrat
                 .andExpect(jsonPath("$.paths['/sandbox/transactions']").doesNotExist());
+    }
+    // ---------- Chapitre 6 : appel OpenFeign vers user-service ----------
+
+    @Test
+    void initiationChecksDriverWithUserServiceOnce() throws Exception {
+        String res = newId();
+        initiate(res);
+        mvc.perform(post("/api/payments").with(driver(DRIVER))
+                        .contentType(MediaType.APPLICATION_JSON).content(initBody(res, "9.0")))
+                .andExpect(status().isOk());
+        // la répétition idempotente ne rappelle pas MS1
+        verify(users, times(1)).validateDriver(DRIVER);
+    }
+
+    @Test
+    void deactivatedDriverCannotPay() throws Exception {
+        when(users.validateDriver(DRIVER)).thenReturn(new DriverValidation(12L, DRIVER, false, false));
+        String res = newId();
+
+        mvc.perform(post("/api/payments").with(driver(DRIVER))
+                        .contentType(MediaType.APPLICATION_JSON).content(initBody(res, "9.0")))
+                .andExpect(status().isForbidden());
+        org.junit.jupiter.api.Assertions.assertTrue(payments.findByReservationRef(res).isEmpty());
+        verify(provider, never()).initiate(anyString(), any(), anyString());
+    }
+
+    @Test
+    void unknownDriverCannotPay() throws Exception {
+        FeignException notFound = mock(FeignException.class);
+        when(notFound.status()).thenReturn(404);
+        when(users.validateDriver(DRIVER)).thenThrow(notFound);
+
+        mvc.perform(post("/api/payments").with(driver(DRIVER))
+                        .contentType(MediaType.APPLICATION_JSON).content(initBody(newId(), "9.0")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void userServiceDownGives503AndNoPayment() throws Exception {
+        FeignException down = mock(FeignException.class);
+        when(down.status()).thenReturn(-1);
+        when(users.validateDriver(DRIVER)).thenThrow(down);
+        String res = newId();
+
+        mvc.perform(post("/api/payments").with(driver(DRIVER))
+                        .contentType(MediaType.APPLICATION_JSON).content(initBody(res, "9.0")))
+                .andExpect(status().isServiceUnavailable());
+        org.junit.jupiter.api.Assertions.assertTrue(payments.findByReservationRef(res).isEmpty());
+    }
+
+    @Test
+    void serviceAccountSkipsDriverCheck() throws Exception {
+        mvc.perform(post("/api/payments")
+                        .with(jwt().jwt(j -> j.subject("ms4-service")).authorities(new SimpleGrantedAuthority("ROLE_SERVICE")))
+                        .contentType(MediaType.APPLICATION_JSON).content(initBody(newId(), "9.0")))
+                .andExpect(status().isCreated());
+        verify(users, never()).validateDriver(anyString());
     }
 }

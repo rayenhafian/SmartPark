@@ -44,8 +44,8 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNAUTHORIZED, e.getMessage(), r);
     }
 
-    @ExceptionHandler(ProviderUnavailableException.class)
-    public ResponseEntity<ErrorResponse> providerDown(ProviderUnavailableException e, HttpServletRequest r) {
+    @ExceptionHandler({ProviderUnavailableException.class, DependencyUnavailableException.class})
+    public ResponseEntity<ErrorResponse> providerDown(RuntimeException e, HttpServletRequest r) {
         return build(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), r);
     }
 

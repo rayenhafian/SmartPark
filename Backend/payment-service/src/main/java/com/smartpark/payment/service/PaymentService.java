@@ -38,18 +38,20 @@ public class PaymentService {
     private final PaymentProviderClient provider;
     private final PaymentResultService results;
     private final AccessChecker access;
+    private final DriverVerifier driverVerifier;
     private final TransactionTemplate tx;
     private final TransactionTemplate readTx;
 
     public PaymentService(PaymentRepository payments, PaymentTransactionRepository transactions,
                           RefundRepository refunds, PaymentProviderClient provider, PaymentResultService results,
-                          AccessChecker access, PlatformTransactionManager tm) {
+                          AccessChecker access, DriverVerifier driverVerifier, PlatformTransactionManager tm) {
         this.payments = payments;
         this.transactions = transactions;
         this.refunds = refunds;
         this.provider = provider;
         this.results = results;
         this.access = access;
+        this.driverVerifier = driverVerifier;
         this.tx = new TransactionTemplate(tm);
         this.readTx = new TransactionTemplate(tm);
         this.readTx.setReadOnly(true);
@@ -68,6 +70,9 @@ public class PaymentService {
         if (existing.isPresent()) {
             return new InitiationResult(existing.get(), false);
         }
+
+        // Chapitre 6 : conducteur vérifié auprès de MS1 (OpenFeign, nom Eureka "user-service")
+        driverVerifier.checkActive(req.driverKeycloakId());
 
         // 1. Payment PENDING enregistré
         Long paymentId;

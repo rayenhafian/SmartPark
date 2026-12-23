@@ -44,4 +44,10 @@ public class AccessChecker {
             throw new AccessDeniedException("Accès interdit");
         }
     }
+
+    /** true si l'appelant est ce conducteur lui-même (sans lever d'exception). */
+    public boolean isCurrentUser(String driverKeycloakId) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getPrincipal() instanceof Jwt jwt && jwt.getSubject().equals(driverKeycloakId);
+    }
 }

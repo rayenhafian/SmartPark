@@ -72,6 +72,28 @@ Ordre de lancement : XAMPP MySQL → Eureka (8761) → payment-service (8084) �
 - Le simulateur `/sandbox` est un outil de démonstration, volontairement absent du contrat (`@Hidden`).
 - Vérification du routage : http://localhost:8085/api/payments/me sans token → **401**.
 
+## Chapitre 6 : communication synchrone (OpenFeign)
+- MS5 → MS1 : `client/UserServiceClient` (`@FeignClient(name = "user-service")`) appelle
+  `GET /api/users/keycloak/{keycloakId}/validation` **par son nom Eureka**, sans URL ni port en dur.
+- Utilisé à l'initiation d'un paiement (`service/DriverVerifier`) : un conducteur inexistant ou désactivé → **403**,
+  aucun paiement créé. Contrôle complémentaire de celui de MS4.
+- Le JWT de la requête est transmis à MS1 (`client/FeignConfig`). Appel par ADMIN ou compte `SERVICE` :
+  pas de contrôle (MS1 n'autorise que le conducteur lui-même, et MS4 a déjà validé).
+- Délais : connexion 2 s, réponse 5 s. MS1 injoignable → **503**, le conducteur n'est jamais considéré valide par défaut.
+- Désactivable : `PAYMENT_DRIVER_CHECK_ENABLED=false` (ex. tester MS5 seul, sans MS1).
+- Test : lancer Eureka, user-service (8081) puis MS5 ; un `POST /api/payments` avec le token d'un conducteur
+  sans profil MS1 retourne 403, la console de MS5 affiche « Conducteur ... validé par user-service » sinon.
+
+## Chapitre 7 : communication asynchrone (RabbitMQ)
+- MS5 est **producteur** : après l'enregistrement du résultat, il publie `PaymentSucceeded` / `PaymentFailed`
+  sur l'exchange topic `smartpark.payment.events` (clés `payment.succeeded` / `payment.failed`), en JSON.
+- Files déclarées par MS5 : `reservation.payment-events` (MS4, avec DLQ `reservation.payment-events.dlq`)
+  et `ai.payment-events` (MS2).
+- Fiabilité : publisher confirms (`eventPublished = true` seulement après accusé du broker) et republication planifiée
+  si RabbitMQ est indisponible : aucun résultat perdu. `eventId` déterministe pour dédoublonner côté consommateur.
+- Vérifier : console http://localhost:15672 (guest / guest) → Queues → `reservation.payment-events` reçoit un message
+  après un paiement (bouton « Payer » du simulateur).
+
 ## Pour MS4 (Nour) et MS2 : événements RabbitMQ
 Exchange topic **`smartpark.payment.events`**, messages JSON :
 
@@ -117,6 +139,7 @@ Exchange topic **`smartpark.payment.events`**, messages JSON :
 - `repository/` Spring Data JPA
 - `service/` PaymentService (initiation, remboursement, consultation), PaymentResultService (résultat, facture),
   WebhookService
+- `client/` client OpenFeign de user-service (chapitre 6)
 - `provider/` client HTTP du fournisseur ; `sandbox/` fournisseur simulé
 - `messaging/` topologie RabbitMQ et publication des événements
 - `scheduler/` reprises planifiées

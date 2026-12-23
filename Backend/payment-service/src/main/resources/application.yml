@@ -7,9 +7,6 @@ spring:
   config:
     # Config Server optionnel : si absent, MS5 démarre avec cette configuration locale de secours
     import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
-  cloud:
-    config:
-      enabled: ${CONFIG_ENABLED:false}
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/payment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
     username: ${DB_USER:root}
@@ -24,6 +21,16 @@ spring:
     username: ${RABBIT_USER:guest}
     password: ${RABBIT_PASSWORD:guest}
     publisher-confirm-type: simple   # eventPublished = true seulement après accusé du broker
+  # Chapitre 6 : OpenFeign vers user-service (résolu par Eureka, aucune URL en dur)
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+    openfeign:
+      client:
+        config:
+          user-service:
+            connect-timeout: 2000   # 2 s (mêmes délais que MS4 -> MS1, doc 5.1.4)
+            read-timeout: 5000      # 5 s
   security:
     oauth2:
       resourceserver:
@@ -31,6 +38,9 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}
 
 payment:
+  # Chapitre 6 : vérifier auprès de MS1 que le conducteur est actif avant d'initier un paiement
+  driver-check:
+    enabled: ${PAYMENT_DRIVER_CHECK_ENABLED:true}
   provider:
     # URL du fournisseur sandbox. Par défaut : le simulateur intégré à MS5 (/sandbox)
     base-url: ${PAYMENT_PROVIDER_URL:http://localhost:8084/sandbox}
