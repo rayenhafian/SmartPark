@@ -17,7 +17,14 @@ Point d'entrée unique de SmartPark : le frontend et Postman n'appellent **que**
 | `/api/holds/**`, `/api/parkings/*/holds/**` | — | **404** : blocages internes, appelés par MS4 via OpenFeign |
 | `/<service>/v3/api-docs` | `lb://<service>/v3/api-docs` | alimente le Swagger unifié |
 
-Le header `Authorization: Bearer <JWT>` est transmis tel quel ; chaque microservice vérifie le token Keycloak.
+## Chapitre 8 — sécurité Keycloak
+La Gateway est un **OAuth2 Resource Server** : toute requête `/api/**` sans JWT valide du realm `smartpark`
+reçoit **401 directement à la Gateway**, sans atteindre le microservice. Le header `Authorization: Bearer <JWT>`
+est ensuite transmis tel quel : chaque microservice revérifie le token et applique ses règles de rôles.
+
+Accès sans token : `OPTIONS` (CORS), `/actuator/health`, `/actuator/info`, Swagger (`/swagger-ui.html`,
+`/<service>/v3/api-docs`) et `POST /api/payments/webhook` (signature HMAC vérifiée par MS5).
+Issuer : `KEYCLOAK_ISSUER_URI` (défaut `http://localhost:8080/realms/smartpark`). Keycloak : voir `Backend/keycloak`.
 CORS : seul `http://localhost:4200` (Angular) est autorisé.
 
 ## Partie 2 — configuration statique

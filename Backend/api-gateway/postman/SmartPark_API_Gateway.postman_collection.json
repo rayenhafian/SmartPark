@@ -2,12 +2,16 @@
   "info": {
     "name": "Atelier API Gateway - SmartPark",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Chapitre 5 : chaque requête passe par la Gateway (http://localhost:8085). Renseigner la variable token avec un JWT Keycloak pour les requêtes /api/**."
+    "description": "Chapitre 5 : chaque requête passe par la Gateway (http://localhost:8085). Renseigner la variable token avec un JWT Keycloak pour les requêtes /api/**. Commencer par le dossier 0 - Keycloak : le token est copié automatiquement."
   },
   "variable": [
     {
       "key": "gateway",
       "value": "http://localhost:8085"
+    },
+    {
+      "key": "keycloak",
+      "value": "http://localhost:8080"
     },
     {
       "key": "token",
@@ -19,6 +23,193 @@
     }
   ],
   "item": [
+    {
+      "name": "0 - Keycloak (tokens)",
+      "item": [
+        {
+          "name": "0 - Obtenir un token (conducteur1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token reçu', function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set('token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "smartpark-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "conducteur1"
+                },
+                {
+                  "key": "password",
+                  "value": "conducteur1"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloak}}/realms/smartpark/protocol/openid-connect/token",
+              "host": [
+                "{{keycloak}}"
+              ],
+              "path": [
+                "realms",
+                "smartpark",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Copie automatiquement access_token dans la variable {{token}} de la collection."
+          }
+        },
+        {
+          "name": "0a - Obtenir un token (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token reçu', function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set('token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "smartpark-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "admin"
+                },
+                {
+                  "key": "password",
+                  "value": "admin"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloak}}/realms/smartpark/protocol/openid-connect/token",
+              "host": [
+                "{{keycloak}}"
+              ],
+              "path": [
+                "realms",
+                "smartpark",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Copie automatiquement access_token dans la variable {{token}} de la collection."
+          }
+        },
+        {
+          "name": "0b - Obtenir un token (client credentials api-gateway)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token reçu', function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set('token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials"
+                },
+                {
+                  "key": "client_id",
+                  "value": "api-gateway"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "gateway-secret-dev"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloak}}/realms/smartpark/protocol/openid-connect/token",
+              "host": [
+                "{{keycloak}}"
+              ],
+              "path": [
+                "realms",
+                "smartpark",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Copie automatiquement access_token dans la variable {{token}} de la collection."
+          }
+        }
+      ]
+    },
     {
       "name": "MS1 - user-service",
       "item": [
@@ -124,7 +315,7 @@
                 "1"
               ]
             },
-            "description": "Prouve que la Gateway a bien transmis la requête à MS1, qui exige un JWT.",
+            "description": "Chapitre 8 : la Gateway refuse elle-même la requête (401) avant d'appeler MS1.",
             "auth": {
               "type": "noauth"
             }
@@ -411,7 +602,14 @@
             },
             "description": "",
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -444,7 +642,14 @@
             },
             "description": "Les blocages sont réservés à MS4 (OpenFeign).",
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         }

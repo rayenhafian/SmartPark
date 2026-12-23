@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: api-gateway
+  # Chapitre 8 : tokens émis par Keycloak, realm partagé "smartpark" (Backend/keycloak)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}
   cloud:
     gateway:
       # ---------- CORS : le frontend Angular (localhost:4200) n'appelle QUE la Gateway ----------
@@ -135,6 +141,8 @@ info:
 logging:
   level:
     org.springframework.cloud.gateway: DEBUG
-    reactor.netty.http.client: DEBUG
+    org.springframework.cloud.gateway.route.RouteDefinitionRouteLocator: INFO
+    org.springframework.cloud.gateway.filter.GatewayMetricsFilter: INFO
+    reactor.netty.http.client: INFO
     # Ligne lisible "[LB] route=... -> instance ..." écrite par InstanceLoggingFilter
     com.smartpark.gateway: INFO
