@@ -1,0 +1,68 @@
+### SmartPark — MS5 Payment Service (extension VS Code « REST Client »)
+### 1. Récupérer un token Keycloak (utilisateur conducteur du realm smartpark)
+@kc = http://localhost:8080/realms/smartpark/protocol/openid-connect/token
+@host = http://localhost:8084
+@token = COLLER_LE_ACCESS_TOKEN_ICI
+@sub = COLLER_LE_SUB_DU_TOKEN_ICI
+
+POST {{kc}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=smartpark-frontend&username=driver1&password=MOT_DE_PASSE
+
+### 2. Initier un paiement (normalement appelé par MS4) -> 201 + paymentRef + checkoutUrl
+POST {{host}}/api/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reservationRef": "3f1b9c52-7a0e-4d6b-8c3a-91e2f5a7b410",
+  "driverKeycloakId": "{{sub}}",
+  "amount": 9.0,
+  "currency": "TND"
+}
+
+### 3. Même demande -> 200 avec le même paiement (idempotence)
+POST {{host}}/api/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reservationRef": "3f1b9c52-7a0e-4d6b-8c3a-91e2f5a7b410",
+  "driverKeycloakId": "{{sub}}",
+  "amount": 9.0,
+  "currency": "TND"
+}
+
+### 4. Ouvrir le checkoutUrl dans le navigateur et cliquer « Payer » :
+###    le simulateur envoie le webhook signé à MS5, qui publie PaymentSucceeded.
+
+### 5. Consulter le paiement
+GET {{host}}/api/payments/PAY-XXXXXXXX-XXXXXX
+Authorization: Bearer {{token}}
+
+### 6. Historique du conducteur connecté
+GET {{host}}/api/payments/me?page=0&size=10
+Authorization: Bearer {{token}}
+
+### 7. Facture (409 tant que le paiement n'a pas réussi)
+GET {{host}}/api/payments/PAY-XXXXXXXX-XXXXXX/invoice
+Authorization: Bearer {{token}}
+
+### 8. Remboursement partiel (sans corps = remboursement du reste)
+POST {{host}}/api/payments/PAY-XXXXXXXX-XXXXXX/refunds
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "amount": 4.0, "reason": "Annulation du conducteur" }
+
+### 9. Liste de tous les paiements (rôle ADMIN)
+GET {{host}}/api/payments?page=0&size=20
+Authorization: Bearer {{token}}
+
+### 10. Webhook avec une signature invalide -> 401, aucun statut modifié
+POST {{host}}/api/payments/webhook
+Content-Type: application/json
+X-Signature: deadbeef
+
+{"eventId":"whk-test","providerReference":"tx_inconnu","status":"SUCCEEDED","amount":9.0,"currency":"TND"}

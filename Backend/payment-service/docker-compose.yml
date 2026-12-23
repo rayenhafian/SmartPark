@@ -1,0 +1,22 @@
+# Infra locale de MS5 : MySQL dédié (Database per Service) + RabbitMQ
+services:
+  payment-db:
+    image: mysql:8.4
+    container_name: smartpark-payment-db
+    environment:
+      MYSQL_DATABASE: payment_db
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    ports:
+      - "${PAYMENT_DB_PORT:-3306}:3306"
+    volumes:
+      - payment-db-data:/var/lib/mysql
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: smartpark-rabbitmq
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # console web : http://localhost:15672 (guest / guest)
+
+volumes:
+  payment-db-data:

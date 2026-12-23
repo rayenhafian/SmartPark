@@ -1,0 +1,89 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: payment-service
+  config:
+    # Config Server optionnel : si absent, MS5 démarre avec cette configuration locale de secours
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/payment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    publisher-confirm-type: simple   # eventPublished = true seulement après accusé du broker
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}
+
+payment:
+  provider:
+    # URL du fournisseur sandbox. Par défaut : le simulateur intégré à MS5 (/sandbox)
+    base-url: ${PAYMENT_PROVIDER_URL:http://localhost:8084/sandbox}
+    connect-timeout: 3s     # doc 5.5.4 : délai de connexion 3 s
+    read-timeout: 10s       # doc 5.5.4 : délai de réponse 10 s
+  webhook:
+    # Secret HMAC partagé avec le fournisseur : à injecter par variable d'environnement
+    secret: ${PAYMENT_WEBHOOK_SECRET:dev-webhook-secret-change-me}
+    signature-header: X-Signature
+  simulator:
+    # Fournisseur simulé (données clairement identifiées comme simulées)
+    enabled: ${PAYMENT_SIMULATOR_ENABLED:true}
+    webhook-url: ${PAYMENT_SIMULATOR_WEBHOOK_URL:http://localhost:8084/api/payments/webhook}
+  scheduler:
+    poll-after: 5m          # interroger le fournisseur après 5 min sans webhook
+    expire-after: 15m       # FAILED (expiration) après 15 min
+    refund-max-attempts: 5
+    fixed-delay-ms: 60000
+
+# Eureka Server de l'équipe (Backend/eureka-server, port 8761) : à lancer AVANT MS5
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # L'état envoyé à Eureka suit /actuator/health (UP -> DOWN si MySQL tombe)
+    healthcheck:
+      enabled: true
+  instance:
+    # En local : le lien du dashboard pointe vers http://localhost:8084 (une IP de carte réseau virtuelle
+    # peut rendre le lien inaccessible). En Docker : EUREKA_PREFER_IP=true
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_HOSTNAME:localhost}
+    instance-id: ${spring.application.name}:${server.port}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    rabbit:
+      enabled: false   # RabbitMQ absent ne rend pas MS5 DOWN : les événements sont republiés plus tard
+  info:
+    env:
+      enabled: true
+
+# Affiché par /actuator/info (et dans le dashboard Eureka)
+info:
+  app:
+    name: payment-service
+    description: SmartPark - MS5 Payment Service
+    owner: Mohamed Aziz Khaldi

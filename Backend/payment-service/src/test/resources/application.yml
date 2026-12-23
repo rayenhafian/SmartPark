@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: payment-service
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:payment_test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8080/realms/smartpark
+
+payment:
+  provider:
+    base-url: http://localhost:0/sandbox
+    connect-timeout: 1s
+    read-timeout: 1s
+  webhook:
+    secret: test-secret
+    signature-header: X-Signature
+  simulator:
+    enabled: false
+    webhook-url: http://localhost:0/api/payments/webhook
+  scheduler:
+    poll-after: 5m
+    expire-after: 15m
+    refund-max-attempts: 5
+    fixed-delay-ms: 3600000
+
+eureka:
+  client:
+    enabled: false
