@@ -59,6 +59,12 @@ eureka:
     # L'état envoyé à Eureka suit /actuator/health (UP -> DOWN si MySQL tombe)
     healthcheck:
       enabled: true
+  instance:
+    # En local : le lien du dashboard pointe vers http://localhost:8084 (une IP de carte réseau virtuelle
+    # peut rendre le lien inaccessible). En Docker : EUREKA_PREFER_IP=true
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_HOSTNAME:localhost}
+    instance-id: ${spring.application.name}:${server.port}
 
 management:
   endpoints:

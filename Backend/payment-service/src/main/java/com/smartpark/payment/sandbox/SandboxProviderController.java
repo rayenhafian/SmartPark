@@ -3,6 +3,7 @@ package com.smartpark.payment.sandbox;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartpark.payment.PaymentProperties;
 import com.smartpark.payment.security.WebhookSignatureVerifier;
+import io.swagger.v3.oas.annotations.Hidden;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,6 +26,7 @@ import org.springframework.web.util.HtmlUtils;
  * Joue le rôle du fournisseur externe : initiation, page de paiement, webhook signé HMAC, statut, remboursement.
  * Désactivé avec PAYMENT_SIMULATOR_ENABLED=false quand un vrai fournisseur sandbox est branché.
  */
+@Hidden // outil de démonstration : hors du contrat OpenAPI de MS5 et non routé par la Gateway
 @RestController
 @RequestMapping("/sandbox")
 @ConditionalOnProperty(prefix = "payment.simulator", name = "enabled", havingValue = "true")

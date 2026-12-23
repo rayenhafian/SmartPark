@@ -54,6 +54,24 @@ La Gateway ne doit router que les GET (consultation). Initiation et remboursemen
 avec le token du conducteur, ou avec un compte de service Keycloak portant le rôle `SERVICE`
 (ex. remboursement déclenché par une tâche planifiée de MS4).
 
+## Chapitre 5 : documentation OpenAPI / Swagger
+Ordre de lancement : XAMPP MySQL → Eureka (8761) → payment-service (8084) → Gateway (8085).
+
+| URL | Contenu |
+|---|---|
+| http://localhost:8084/swagger-ui.html | Swagger UI de MS5 (tous les endpoints, y compris ceux réservés à MS4) |
+| http://localhost:8084/v3/api-docs | Contrat OpenAPI JSON de MS5 |
+| http://localhost:8085/swagger-ui.html | Portail unifié de la Gateway : choisir **payment-service** en haut à droite |
+| http://localhost:8085/payment-service/v3/api-docs | Contrat de MS5 relayé par la Gateway |
+
+- Bouton **Authorize** : coller le JWT Keycloak (schéma `bearerAuth`). Le webhook n'en a pas besoin (signature `X-Signature`).
+- Serveur OpenAPI `/` : depuis le portail 8085, « Try it out » passe par la Gateway (même origine, pas de CORS).
+- Par la Gateway, seuls les **GET** `/api/payments/**` et le **POST** `/api/payments/webhook` sont routés.
+  `POST /api/payments` (initiation) et `POST /api/payments/{paymentRef}/refunds` sont réservés à MS4 (OpenFeign) :
+  les tester depuis http://localhost:8084/swagger-ui.html.
+- Le simulateur `/sandbox` est un outil de démonstration, volontairement absent du contrat (`@Hidden`).
+- Vérification du routage : http://localhost:8085/api/payments/me sans token → **401**.
+
 ## Pour MS4 (Nour) et MS2 : événements RabbitMQ
 Exchange topic **`smartpark.payment.events`**, messages JSON :
 
