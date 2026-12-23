@@ -38,3 +38,9 @@ payment:
 eureka:
   client:
     enabled: false
+
+# Comme application.yml : RabbitMQ (mocké dans les tests) ne rend pas MS5 DOWN
+management:
+  health:
+    rabbit:
+      enabled: false
