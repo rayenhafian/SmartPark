@@ -28,7 +28,9 @@ public class SecurityConfig {
         http.csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
-                    .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                    // Actuator (comme MS1) : lecture ouverte (dashboard Eureka, atelier), le reste réservé à ADMIN
+                    .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/actuator/info", "/actuator/metrics/**").permitAll()
+                    .requestMatchers("/actuator/**").hasRole("ADMIN")
                     // Webhook : pas de JWT, authentifié par la signature HMAC du fournisseur (vérifiée dans le service)
                     .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
                     // Fournisseur simulé (sandbox), désactivable par PAYMENT_SIMULATOR_ENABLED=false

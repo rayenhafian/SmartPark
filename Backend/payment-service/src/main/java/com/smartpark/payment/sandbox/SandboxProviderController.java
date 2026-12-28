@@ -38,12 +38,14 @@ public class SandboxProviderController {
     private final ObjectMapper mapper;
     private final String secret;
     private final String webhookUrl;
+    private final String publicUrl;
     private final RestClient http = RestClient.create();
 
     public SandboxProviderController(ObjectMapper mapper, PaymentProperties props) {
         this.mapper = mapper;
         this.secret = props.webhook().secret();
         this.webhookUrl = props.simulator().webhookUrl();
+        this.publicUrl = props.simulator().publicUrl();
     }
 
     static final class SimTransaction {
@@ -72,8 +74,10 @@ public class SandboxProviderController {
     public Map<String, Object> create(@RequestBody InitRequest req) {
         String ref = "tx_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         store.put(ref, new SimTransaction(ref, req.merchantReference(), req.amount(), req.currency()));
-        String checkoutUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/sandbox/checkout/{ref}").buildAndExpand(ref).toUriString();
+        // Adresse publique (navigateur) : en Docker, MS4 appelle "payment-service:8084", inaccessible au navigateur
+        String base = (publicUrl == null || publicUrl.isBlank())
+                ? ServletUriComponentsBuilder.fromCurrentContextPath().toUriString() : publicUrl;
+        String checkoutUrl = base.replaceAll("/+$", "") + "/sandbox/checkout/" + ref;
         log.info("[SIMULATEUR] transaction {} créée pour {} ({} {})", ref, req.merchantReference(),
                 req.amount(), req.currency());
         return Map.of("providerReference", ref, "checkoutUrl", checkoutUrl);
