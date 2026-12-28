@@ -250,6 +250,16 @@ class ReservationFlowIntegrationTest {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
     }
 
+    @Test
+    void identifiantDeSuiviReprisOuGenere() throws Exception {
+        mvc.perform(get("/api/reservations/me").with(user(DRIVER)).header("X-Correlation-Id", "demo-123"))
+                .andExpect(header().string("X-Correlation-Id", "demo-123"));
+        // Absent ou invalide : généré, y compris sur un refus 401
+        mvc.perform(get("/api/reservations/me").header("X-Correlation-Id", "ligne\nfausse"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("X-Correlation-Id", org.hamcrest.Matchers.matchesPattern("[0-9a-f-]{36}")));
+    }
+
     // ------------------------------------------------------------------ Outils
 
     private static LocalDateTime inHours(int hours) {

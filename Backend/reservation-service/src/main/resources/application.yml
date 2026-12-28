@@ -12,6 +12,9 @@ spring:
     url: ${DB_URL:jdbc:mysql://localhost:3306/reservation_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
     username: ${DB_USER:root}
     password: ${DB_PASSWORD:}
+    hikari:
+      # Base arrêtée : erreur 503 et statut DOWN rapides (30 s d'attente par défaut)
+      connection-timeout: 5000
   jpa:
     hibernate:
       ddl-auto: update
@@ -126,6 +129,11 @@ management:
     java:
       enabled: true
 
+
+# Identifiant de suivi (X-Correlation-Id) affiché dans chaque ligne de log
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
 
 # Contenu de /actuator/info
 info:

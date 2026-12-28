@@ -13,7 +13,7 @@ Spring Boot 3.3 / Java 17 / Spring Data JPA / MySQL / RabbitMQ / OpenFeign. Sect
 **Tant que MS3 n'est pas dans develop**, lancer MS4 avec un MS3 simulé en mémoire :
 `mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=mock-ms3"`.
 
-Tests : `mvnw.cmd test` (H2, services distants simulés). Requêtes : `requests.http`.
+Tests : `mvnw.cmd test` (H2, services distants simulés). Requêtes : `requests.http` ou la collection `postman/`.
 
 ## API (doc 5.4.3)
 | Méthode | URI | Accès | Codes |
@@ -47,14 +47,19 @@ Tests : `mvnw.cmd test` (H2, services distants simulés). Requêtes : `requests.
 
 Connexion 2 s, réponse 5 s, une seule nouvelle tentative vers MS1 et MS3, aucune vers MS5, disjoncteur Resilience4j.
 
+Suivi : l'en-tête `X-Correlation-Id` est repris (ou généré), affiché dans les logs, renvoyé dans la réponse et transmis
+à MS1, MS3 et MS5.
+
+Répartition de charge : lancer une 2e instance avec `PORT=8093` ; la Gateway alterne entre les deux (Round Robin).
+
 ## Chapitre 7 — Événements RabbitMQ
 - Consomme `reservation.payment-events` (MS5). Trois essais, puis `reservation.payment-events.dlq`.
 - Publie sur l'exchange topic `smartpark.reservation.events` : `reservation.created`, `reservation.confirmed`,
   `reservation.cancelled`. Les événements passent par la table `outbox_event` : RabbitMQ arrêté = retard, pas de perte.
 
 ## Chapitre 8 — Keycloak
-Le JWT du conducteur est transmis à MS1, MS3 et MS5. Sans conducteur connecté (événement, tâche planifiée), MS4 utilise un compte de
-service Keycloak : `SERVICE_CLIENT_ID` / `SERVICE_CLIENT_SECRET` (par défaut le client `api-gateway` du realm, rôle ADMIN).
+Le JWT du conducteur est transmis à MS1, MS3 et MS5. Sans conducteur connecté (événement, tâche planifiée), MS4
+utilise un compte de service Keycloak : `SERVICE_CLIENT_ID` / `SERVICE_CLIENT_SECRET` (par défaut le client `api-gateway` du realm, rôle ADMIN).
 
 ## Règles de la doc couvertes
 - Blocage de 10 minutes, durée maximale de 24 h, annulation d'une réservation confirmée jusqu'à 1 h avant le début.
