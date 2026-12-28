@@ -1,0 +1,44 @@
+### Extension "REST Client". Exécuter "login" d'abord : les autres requêtes utilisent son token.
+@gateway = http://localhost:8085
+
+# @name login
+POST http://localhost:8080/realms/smartpark/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=smartpark-frontend&username=conducteur1&password=conducteur1
+
+### 1. Une seule fois : créer le profil du conducteur dans MS1 (sinon 403 à la réservation)
+@token = {{login.response.body.access_token}}
+POST {{gateway}}/api/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "firstName": "Amine", "lastName": "Ben Salah", "email": "conducteur1@smartpark.local", "phone": "21612345678" }
+
+### 2. Réserver (adapter les dates) -> 201 + checkoutUrl à ouvrir dans le navigateur
+# @name reservation
+POST {{gateway}}/api/reservations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "parkingId": "parking-1", "spotId": null, "startTime": "2027-01-15T09:00:00", "endTime": "2027-01-15T12:00:00", "vehiclePlate": "123 TUN 4567" }
+
+### 3. Consulter : CONFIRMED après le paiement
+GET {{gateway}}/api/reservations/{{reservation.response.body.reservationId}}
+Authorization: Bearer {{token}}
+
+### 4. QR code
+GET {{gateway}}/api/reservations/{{reservation.response.body.reservationId}}/qrcode
+Authorization: Bearer {{token}}
+
+### 5. Annuler (remboursement si payée)
+POST {{gateway}}/api/reservations/{{reservation.response.body.reservationId}}/cancel
+Authorization: Bearer {{token}}
+
+### Mon historique
+GET {{gateway}}/api/reservations/me?page=0&size=10
+Authorization: Bearer {{token}}
+
+### Liste complète : 403 avec conducteur1, 200 avec admin
+GET {{gateway}}/api/reservations
+Authorization: Bearer {{token}}
