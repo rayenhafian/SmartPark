@@ -7,10 +7,10 @@ Spring Boot 3.3 / Java 17 / Spring Data JPA / MySQL / RabbitMQ. Implémente la s
 1. Installer le « Extension Pack for Java » et le « Spring Boot Extension Pack ».
 2. MySQL : démarrer MySQL dans XAMPP (port 3306). Par défaut le service se connecte avec `root` sans mot de passe et crée
    `payment_db` tout seul. Autre compte : variables `DB_USER` / `DB_PASSWORD`.
-   Avec Docker : `docker compose up -d` (MySQL + RabbitMQ).
-3. RabbitMQ sur `localhost:5672` (`docker compose up -d rabbitmq`). Le service démarre aussi sans RabbitMQ :
+   Avec Docker : voir la section « Chapitre 9 » (docker-compose.yml à la racine du dépôt).
+3. RabbitMQ sur `localhost:5672`. Le service démarre aussi sans RabbitMQ :
    les événements sont alors republiés automatiquement quand il revient.
-4. Keycloak : realm `smartpark` avec les rôles `ADMIN` et `SERVICE` (variable `KEYCLOAK_ISSUER_URI` si l'URL diffère).
+4. Keycloak : realm partagé `smartpark` (`Backend/keycloak`, voir « Chapitre 8 »). Variable `KEYCLOAK_ISSUER_URI` si l'URL diffère.
 5. F5 (« PaymentServiceApplication ») ou `./mvnw spring-boot:run`.
    Sans MySQL : `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2`.
 
@@ -51,7 +51,7 @@ et adapter `provider/HttpPaymentProviderClient`.
 | POST | `/api/payments/webhook` | fournisseur (signature HMAC, sans JWT) | 200, 400, 401, 404 |
 
 La Gateway ne doit router que les GET (consultation). Initiation et remboursement sont appelés par MS4 via OpenFeign
-avec le token du conducteur, ou avec un compte de service Keycloak portant le rôle `SERVICE`
+avec le token du conducteur, ou avec le compte de service Keycloak du client `api-gateway` (rôle `ADMIN`)
 (ex. remboursement déclenché par une tâche planifiée de MS4).
 
 ## Chapitre 5 : documentation OpenAPI / Swagger
@@ -71,6 +71,56 @@ Ordre de lancement : XAMPP MySQL → Eureka (8761) → payment-service (8084) �
   les tester depuis http://localhost:8084/swagger-ui.html.
 - Le simulateur `/sandbox` est un outil de démonstration, volontairement absent du contrat (`@Hidden`).
 - Vérification du routage : http://localhost:8085/api/payments/me sans token → **401**.
+
+## Chapitre 6 : communication synchrone (OpenFeign)
+- MS5 → MS1 : `client/UserServiceClient` (`@FeignClient(name = "user-service")`) appelle
+  `GET /api/users/keycloak/{keycloakId}/validation` **par son nom Eureka**, sans URL ni port en dur.
+- Utilisé à l'initiation d'un paiement (`service/DriverVerifier`) : un conducteur inexistant ou désactivé → **403**,
+  aucun paiement créé. Contrôle complémentaire de celui de MS4.
+- Le JWT de la requête est transmis à MS1 (`client/FeignConfig`). Appel par ADMIN ou compte de service :
+  pas de contrôle (MS1 n'autorise que le conducteur lui-même, et MS4 a déjà validé).
+- Délais : connexion 2 s, réponse 5 s. MS1 injoignable → **503**, le conducteur n'est jamais considéré valide par défaut.
+- Désactivable : `PAYMENT_DRIVER_CHECK_ENABLED=false` (ex. tester MS5 seul, sans MS1).
+- Test : lancer Eureka, user-service (8081) puis MS5 ; un `POST /api/payments` avec le token d'un conducteur
+  sans profil MS1 retourne 403, la console de MS5 affiche « Conducteur ... validé par user-service » sinon.
+
+## Chapitre 7 : communication asynchrone (RabbitMQ)
+- MS5 est **producteur** : après l'enregistrement du résultat, il publie `PaymentSucceeded` / `PaymentFailed`
+  sur l'exchange topic `smartpark.payment.events` (clés `payment.succeeded` / `payment.failed`), en JSON.
+- Files déclarées par MS5 : `reservation.payment-events` (MS4, avec DLQ `reservation.payment-events.dlq`)
+  et `ai.payment-events` (MS2).
+- Fiabilité : publisher confirms (`eventPublished = true` seulement après accusé du broker) et republication planifiée
+  si RabbitMQ est indisponible : aucun résultat perdu. `eventId` déterministe pour dédoublonner côté consommateur.
+- Vérifier : console http://localhost:15672 (guest / guest) → Queues → `reservation.payment-events` reçoit un message
+  après un paiement (bouton « Payer » du simulateur).
+
+## Chapitre 8 : sécurité Keycloak
+- Realm partagé `smartpark` (`Backend/keycloak/smartpark-realm.json`) : rôles `ADMIN`, `USER`, `SENSOR`.
+  Comptes de dev : `admin/admin`, `conducteur1/conducteur1`, `conducteur2/conducteur2`.
+- MS5 est un OAuth2 Resource Server : `issuer-uri` = `${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}`,
+  rôles lus dans `realm_access.roles` → `ROLE_ADMIN`, `ROLE_USER`… (même converter que MS1).
+- Règles : un conducteur ne voit que ses paiements (`sub` = `driverKeycloakId`, sinon 403) ;
+  `GET /api/payments` → `@PreAuthorize("hasRole('ADMIN')")` ; appels de service (MS4 sans token conducteur) :
+  compte de service du client `api-gateway` (rôle `ADMIN`).
+- Publics : `POST /api/payments/webhook` (signature HMAC), Swagger, `GET /actuator/health|info|metrics`.
+  Le reste d'Actuator est réservé à `ADMIN`.
+- La Gateway rejette déjà toute requête sans JWT (401) ; MS5 revérifie le token.
+- Test Postman : collection `Backend/api-gateway/postman`, « 0 - Keycloak » → « Obtenir un token (conducteur1) »,
+  puis `GET http://localhost:8085/api/payments/me` → 200 (liste vide au départ). Sans token → 401.
+
+## Chapitre 9 : Docker
+MS5 est lancé par le `docker-compose.yml` **à la racine du dépôt** (profil `full`), avec MySQL, Keycloak,
+RabbitMQ, Eureka et la Gateway. Il n'y a plus de docker-compose dans ce dossier.
+
+```
+docker compose --profile full up -d --build      # depuis la racine du dépôt
+docker compose logs -f payment-service
+```
+- Image : `Dockerfile` en deux étapes (Maven compile dans le conteneur, puis JRE 17 seul), port **8084**.
+- Le compose passe les adresses Docker par variables d'environnement (`SPRING_DATASOURCE_URL` → `mysql:3306/payment_db`,
+  `SPRING_RABBITMQ_HOST` → `rabbitmq`, Eureka, Keycloak) : `application.yml` reste valable en local.
+- Simulateur : la page de paiement reste sur http://localhost:8084/sandbox/... (`PAYMENT_SIMULATOR_PUBLIC_URL`),
+  même quand MS4 appelle MS5 par son nom de conteneur.
 
 ## Pour MS4 (Nour) et MS2 : événements RabbitMQ
 Exchange topic **`smartpark.payment.events`**, messages JSON :
@@ -117,6 +167,7 @@ Exchange topic **`smartpark.payment.events`**, messages JSON :
 - `repository/` Spring Data JPA
 - `service/` PaymentService (initiation, remboursement, consultation), PaymentResultService (résultat, facture),
   WebhookService
+- `client/` client OpenFeign de user-service (chapitre 6)
 - `provider/` client HTTP du fournisseur ; `sandbox/` fournisseur simulé
 - `messaging/` topologie RabbitMQ et publication des événements
 - `scheduler/` reprises planifiées

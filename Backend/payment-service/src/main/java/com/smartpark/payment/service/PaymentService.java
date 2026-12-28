@@ -38,18 +38,20 @@ public class PaymentService {
     private final PaymentProviderClient provider;
     private final PaymentResultService results;
     private final AccessChecker access;
+    private final DriverVerifier driverVerifier;
     private final TransactionTemplate tx;
     private final TransactionTemplate readTx;
 
     public PaymentService(PaymentRepository payments, PaymentTransactionRepository transactions,
                           RefundRepository refunds, PaymentProviderClient provider, PaymentResultService results,
-                          AccessChecker access, PlatformTransactionManager tm) {
+                          AccessChecker access, DriverVerifier driverVerifier, PlatformTransactionManager tm) {
         this.payments = payments;
         this.transactions = transactions;
         this.refunds = refunds;
         this.provider = provider;
         this.results = results;
         this.access = access;
+        this.driverVerifier = driverVerifier;
         this.tx = new TransactionTemplate(tm);
         this.readTx = new TransactionTemplate(tm);
         this.readTx.setReadOnly(true);
@@ -60,7 +62,7 @@ public class PaymentService {
     // ------------------------------------------------------------------ Initiation (appel de MS4)
 
     public InitiationResult initiate(InitiatePaymentRequest req) {
-        access.checkOwnerAdminOrService(req.driverKeycloakId());
+        access.checkOwnerOrAdmin(req.driverKeycloakId());
         String currency = req.currency().toUpperCase();
 
         // Idempotence : une reservationRef déjà connue retourne le paiement existant (200)
@@ -68,6 +70,9 @@ public class PaymentService {
         if (existing.isPresent()) {
             return new InitiationResult(existing.get(), false);
         }
+
+        // Chapitre 6 : conducteur vérifié auprès de MS1 (OpenFeign, nom Eureka "user-service")
+        driverVerifier.checkActive(req.driverKeycloakId());
 
         // 1. Payment PENDING enregistré
         Long paymentId;
@@ -117,7 +122,7 @@ public class PaymentService {
             if (p.getAmount().compareTo(req.amount()) != 0 || !p.getCurrency().equals(currency)) {
                 throw new ConflictException("Un paiement existe déjà pour cette réservation avec un autre montant");
             }
-            access.checkOwnerAdminOrService(p.getDriverKeycloakId());
+            access.checkOwnerOrAdmin(p.getDriverKeycloakId());
             return InitiatePaymentResponse.from(p);
         }));
     }
@@ -140,7 +145,7 @@ public class PaymentService {
         record Pending(Long refundId, String refundRef, String providerReference, BigDecimal amount) {}
         Pending pending = tx.execute(s -> {
             Payment p = find(paymentRef);
-            access.checkOwnerAdminOrService(p.getDriverKeycloakId());
+            access.checkOwnerOrAdmin(p.getDriverKeycloakId());
             if (p.getStatus() != PaymentStatus.SUCCEEDED && p.getStatus() != PaymentStatus.PARTIALLY_REFUNDED) {
                 throw new ConflictException("Paiement non remboursable (statut " + p.getStatus() + ")");
             }

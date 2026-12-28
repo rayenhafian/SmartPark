@@ -11,7 +11,8 @@ public record PaymentProperties(Provider provider, Webhook webhook, Simulator si
 
     public record Webhook(String secret, String signatureHeader) {}
 
-    public record Simulator(boolean enabled, String webhookUrl) {}
+    /** publicUrl : adresse vue par le navigateur pour la page de paiement (en Docker, pas le nom interne du conteneur). */
+    public record Simulator(boolean enabled, String webhookUrl, String publicUrl) {}
 
     public record Scheduler(Duration pollAfter, Duration expireAfter, int refundMaxAttempts, long fixedDelayMs) {}
 }
