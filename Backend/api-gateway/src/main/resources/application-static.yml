@@ -1,0 +1,24 @@
+# Partie 2 - Méthode 2 : routes STATIQUES dans le fichier de configuration (sans Eureka).
+# Lancer avec SPRING_PROFILES_ACTIVE=static : ces routes REMPLACENT les routes lb:// de application.yml.
+# Inconvénient : si MS1 change de port, la Gateway ne le trouve plus.
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: user-service-statique
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/users/**,/api/vehicles/**
+        - id: parking-info-service-statique
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/parkings/**,/api/spots/**
+        - id: reservation-service-statique
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/reservations/**
+        - id: payment-service-statique
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/payments/**
+            - Method=GET

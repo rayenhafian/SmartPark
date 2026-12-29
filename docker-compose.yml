@@ -1,0 +1,170 @@
+# =====================================================================
+#  SmartPark — application multi-conteneurs (chapitre 9)
+#  Lancer depuis la racine du dépôt :
+#     docker compose up -d --build                  -> infrastructure + MS1 + Gateway
+#     docker compose --profile full up -d --build   -> + MS3, MS4, MS5 (quand leurs Dockerfile existent)
+#  Arrêter : docker compose down        (garder les données)
+#            docker compose down -v     (tout effacer, y compris les bases)
+# =====================================================================
+
+x-spring-common: &spring-common
+  restart: on-failure
+  environment: &spring-env
+    EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+    EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+    # Le token est demandé par Postman/Angular à localhost:8080 -> son "iss" est localhost.
+    # Les conteneurs vérifient cet issuer, mais téléchargent les clés de signature via le réseau Docker.
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8080/realms/smartpark
+    SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/smartpark/protocol/openid-connect/certs
+    SPRING_DATASOURCE_USERNAME: root
+    SPRING_DATASOURCE_PASSWORD: root
+    SPRING_RABBITMQ_HOST: rabbitmq
+    SPRING_RABBITMQ_PORT: "5672"
+    SPRING_RABBITMQ_USERNAME: guest
+    SPRING_RABBITMQ_PASSWORD: guest
+
+services:
+  # ------------------------------ Infrastructure ------------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: smartpark-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"          # 3307 sur le PC : le 3306 reste libre pour XAMPP
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: smartpark-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./Backend/keycloak/smartpark-realm.json:/opt/keycloak/data/import/smartpark-realm.json:ro
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: smartpark-rabbitmq
+    ports:
+      - "5672:5672"          # AMQP
+      - "15672:15672"        # interface web (guest / guest)
+
+  eureka-server:
+    build: ./Backend/eureka-server
+    image: ${DOCKERHUB_USER:-smartpark}/eureka-server:1.0
+    container_name: smartpark-eureka
+    restart: on-failure
+    ports:
+      - "8761:8761"
+
+  # ------------------------------ Microservices ------------------------------
+  user-service:
+    <<: *spring-common
+    build: ./Backend/user-service
+    image: ${DOCKERHUB_USER:-smartpark}/user-service:1.0
+    container_name: smartpark-user-service
+    ports:
+      - "8081:8081"
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: user-service
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+
+  parking-info-service:
+    <<: *spring-common
+    profiles: ["full"]
+    build: ./Backend/parking-info-service
+    image: ${DOCKERHUB_USER:-smartpark}/parking-info-service:1.0
+    container_name: smartpark-parking-info-service
+    ports:
+      - "8082:8082"
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: parking-info-service
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/parking_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+
+  reservation-service:
+    <<: *spring-common
+    profiles: ["full"]
+    build: ./Backend/reservation-service
+    image: ${DOCKERHUB_USER:-smartpark}/reservation-service:1.0
+    container_name: smartpark-reservation-service
+    ports:
+      - "8083:8083"
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: reservation-service
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/reservation_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+
+  payment-service:
+    <<: *spring-common
+    profiles: ["full"]
+    build: ./Backend/payment-service
+    image: ${DOCKERHUB_USER:-smartpark}/payment-service:1.0
+    container_name: smartpark-payment-service
+    ports:
+      - "8084:8084"
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: payment-service
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/payment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+
+  # ------------------------------ Point d'entrée ------------------------------
+  api-gateway:
+    <<: *spring-common
+    build: ./Backend/api-gateway
+    image: ${DOCKERHUB_USER:-smartpark}/api-gateway:1.0
+    container_name: smartpark-api-gateway
+    ports:
+      - "8085:8085"
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+    depends_on:
+      eureka-server:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      user-service:
+        condition: service_started
+
+volumes:
+  mysql_data:

@@ -1,0 +1,14 @@
+# Keycloak partagé SmartPark (développement). Le realm "smartpark" est importé au démarrage.
+# Lancer : docker compose up -d    -> console : http://localhost:8080 (admin / admin)
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: smartpark-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./smartpark-realm.json:/opt/keycloak/data/import/smartpark-realm.json:ro

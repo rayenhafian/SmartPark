@@ -1,0 +1,23 @@
+<header class="topbar">
+  <a routerLink="/" class="brand"><span class="logo">P</span> SmartPark</a>
+  <nav>
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Accueil</a>
+    <a routerLink="/parkings" routerLinkActive="active">Parkings</a>
+    <a routerLink="/reservations" routerLinkActive="active">Mes réservations</a>
+    <a routerLink="/paiements" routerLinkActive="active">Mes paiements</a>
+    <a routerLink="/profil" routerLinkActive="active">Mon profil</a>
+    @if (auth.hasRole('ADMIN')) {
+      <a routerLink="/admin" routerLinkActive="active">Administration</a>
+    }
+  </nav>
+  <div class="who">
+    <span>{{ auth.username() }}</span>
+    <button class="btn ghost small" (click)="auth.logout()">Déconnexion</button>
+  </div>
+</header>
+
+<main class="container">
+  <router-outlet />
+</main>
+
+<footer class="footer">SmartPark · AWD 2026-2027 · Angular → API Gateway (8085) → microservices</footer>

@@ -1,0 +1,22 @@
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { routes } from './app.routes';
+import { AuthService } from './core/auth.service';
+import { authInterceptor } from './core/auth.interceptor';
+import { ProfileStore } from './core/profile.store';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes, withComponentInputBinding()),
+    provideHttpClient(withInterceptors([authInterceptor])),
+    // Avant d'afficher le site : connexion Keycloak, puis chargement du profil MS1
+    provideAppInitializer(async () => {
+      const auth = inject(AuthService);
+      const store = inject(ProfileStore);
+      await auth.init();
+      await store.load();
+    }),
+  ],
+};

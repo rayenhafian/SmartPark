@@ -1,0 +1,141 @@
+{
+  "realm": "smartpark",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 1800,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Administrateur SmartPark"
+      },
+      {
+        "name": "USER",
+        "description": "Conducteur"
+      },
+      {
+        "name": "SENSOR",
+        "description": "Capteur IoT ou simulateur (MS3 /api/sensors)"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "smartpark-frontend",
+      "name": "Frontend Angular + Postman",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      }
+    },
+    {
+      "clientId": "api-gateway",
+      "name": "API Gateway (client credentials, atelier)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "gateway-secret-dev",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "rootUrl": "http://localhost:8085",
+      "baseUrl": "http://localhost:8085",
+      "adminUrl": "http://localhost:8085"
+    },
+    {
+      "clientId": "smartpark-sensor",
+      "name": "Capteurs IoT / simulateur",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "sensor-secret-dev",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "SmartPark",
+      "email": "admin@smartpark.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN",
+        "USER"
+      ]
+    },
+    {
+      "username": "conducteur1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Amine",
+      "lastName": "Ben Salah",
+      "email": "conducteur1@smartpark.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conducteur1",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "conducteur2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sara",
+      "lastName": "Trabelsi",
+      "email": "conducteur2@smartpark.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "conducteur2",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "service-account-api-gateway",
+      "enabled": true,
+      "serviceAccountClientId": "api-gateway",
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "service-account-smartpark-sensor",
+      "enabled": true,
+      "serviceAccountClientId": "smartpark-sensor",
+      "realmRoles": [
+        "SENSOR"
+      ]
+    }
+  ]
+}

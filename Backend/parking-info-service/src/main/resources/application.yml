@@ -1,0 +1,106 @@
+server:
+  port: ${PORT:8082}
+
+spring:
+  application:
+    # Nom Eureka : la Gateway route vers lb://parking-info-service
+    name: parking-info-service
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  datasource:
+    # XAMPP : MySQL/MariaDB sur 3306, compte root sans mot de passe. La base est créée au démarrage
+    url: ${DB_URL:jdbc:mysql://localhost:3306/parking_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      # Base arrêtée : erreur 503 et statut DOWN rapides (30 s d'attente par défaut)
+      connection-timeout: 5000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  # ---------- Chapitre 7 : RabbitMQ ----------
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        default-requeue-rejected: false   # après 3 essais : DLQ
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+  # ---------- Chapitre 8 : Keycloak ----------
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}
+
+# ---------- Règles métier (doc 5.3.2) ----------
+parking:
+  timezone: Africa/Tunis
+  immediate-window: 5m        # période qui commence d'ici 5 min : une place occupée est indisponible
+  cleanup-delay-ms: 60000     # suppression des blocages expirés
+  outbox-delay-ms: 2000
+  demo-data: ${DEMO_DATA:true} # parkings fictifs si la base est vide
+
+# ---------- Chapitre 4 : Eureka (Discovery Server) ----------
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Transmettre à Eureka le statut de /actuator/health : MS3 passe DOWN si MySQL tombe
+    healthcheck:
+      enabled: true
+  instance:
+    # En local : le lien du dashboard pointe vers http://localhost:8082 (une IP de carte réseau virtuelle
+    # - VirtualBox, WSL, VPN - peut rendre le lien inaccessible). En Docker : EUREKA_PREFER_IP=true
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_HOSTNAME:localhost}
+    # Identifiant lisible et unique par port (plusieurs instances : PORT=8092)
+    instance-id: ${spring.application.name}:${server.port}
+
+# ---------- Chapitre 4 : Observabilité (Spring Boot Actuator) ----------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers
+  endpoint:
+    health:
+      # Détail des composants (db, diskSpace, ping, parkingData…). En production : when-authorized
+      show-details: always
+  health:
+    rabbit:
+      enabled: false   # RabbitMQ absent ne rend pas MS3 DOWN : les événements attendent dans l'outbox
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+
+
+# Identifiant de suivi (X-Correlation-Id) affiché dans chaque ligne de log
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
+
+# Contenu de /actuator/info
+info:
+  app:
+    name: parking-info-service
+    version: 0.0.1-SNAPSHOT
+    description: SmartPark MS3 - parkings, places, disponibilité, capteurs et blocages
+    owner: Rayen Hafian
+    database: MySQL parking_db (Database per Service)

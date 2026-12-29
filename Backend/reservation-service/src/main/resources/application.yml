@@ -1,0 +1,145 @@
+server:
+  port: ${PORT:8083}
+
+spring:
+  application:
+    # Nom Eureka : la Gateway route vers lb://reservation-service
+    name: reservation-service
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  datasource:
+    # XAMPP : MySQL/MariaDB sur 3306, compte root sans mot de passe. La base est créée au démarrage
+    url: ${DB_URL:jdbc:mysql://localhost:3306/reservation_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      # Base arrêtée : erreur 503 et statut DOWN rapides (30 s d'attente par défaut)
+      connection-timeout: 5000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  # ---------- Chapitre 7 : RabbitMQ ----------
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        default-requeue-rejected: false   # après 3 essais : DLQ
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+  # ---------- Chapitre 6 : OpenFeign vers user-service, parking-info-service, payment-service ----------
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+    loadbalancer:
+      retry:
+        enabled: false   # les nouvelles tentatives sont réglées par client (RetryOnceConfig)
+    openfeign:
+      circuitbreaker:
+        enabled: true
+        alphanumeric-ids:
+          enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
+    circuitbreaker:
+      resilience4j:
+        # Même thread que la requête : le JWT du conducteur reste accessible, les délais sont ceux de Feign
+        disable-thread-pool: true
+        disable-time-limiter: true
+  # ---------- Chapitre 8 : Keycloak ----------
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8080/realms/smartpark}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        # Un 404 ou un 409 est une réponse métier, pas une panne
+        ignore-exceptions:
+          - feign.FeignException$FeignClientException
+
+# ---------- Règles métier (doc 5.4.2) ----------
+reservation:
+  timezone: Africa/Tunis
+  hold-duration: ${HOLD_DURATION:10m}
+  max-duration: 24h
+  cancel-before: 1h
+  scheduler-delay-ms: ${SCHEDULER_DELAY_MS:60000}
+  outbox-delay-ms: 2000
+  # Signature HMAC des QR codes : à remplacer hors développement
+  qr-secret: ${QR_SECRET:dev-qr-secret-change-me}
+  # Compte de service pour les appels sans conducteur connecté (événements, tâche planifiée)
+  service-account:
+    client-id: ${SERVICE_CLIENT_ID:api-gateway}
+    client-secret: ${SERVICE_CLIENT_SECRET:gateway-secret-dev}
+
+# ---------- Chapitre 4 : Eureka (Discovery Server) ----------
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Transmettre à Eureka le statut de /actuator/health : MS4 passe DOWN si MySQL tombe
+    healthcheck:
+      enabled: true
+  instance:
+    # En local : le lien du dashboard pointe vers http://localhost:8083 (une IP de carte réseau virtuelle
+    # - VirtualBox, WSL, VPN - peut rendre le lien inaccessible). En Docker : EUREKA_PREFER_IP=true
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_HOSTNAME:localhost}
+    # Identifiant lisible et unique par port (plusieurs instances : PORT=8093)
+    instance-id: ${spring.application.name}:${server.port}
+
+# ---------- Chapitre 4 : Observabilité (Spring Boot Actuator) ----------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,loggers
+  endpoint:
+    health:
+      # Détail des composants (db, diskSpace, ping, reservationData…). En production : when-authorized
+      show-details: always
+  health:
+    rabbit:
+      enabled: false   # RabbitMQ absent ne rend pas MS4 DOWN : les événements attendent dans l'outbox
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+
+
+# Identifiant de suivi (X-Correlation-Id) affiché dans chaque ligne de log
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
+
+# Contenu de /actuator/info
+info:
+  app:
+    name: reservation-service
+    version: 0.0.1-SNAPSHOT
+    description: SmartPark MS4 - cycle de vie des réservations, QR code et orchestration MS1, MS3, MS5
+    owner: Nour Khemissi
+    database: MySQL reservation_db (Database per Service)
