@@ -1,0 +1,1040 @@
+{
+  "info": {
+    "name": "SmartPark - MS3 Parking Info",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Conducteur",
+      "item": [
+        {
+          "name": "1 - Se connecter (conducteur1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set('token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/smartpark/protocol/openid-connect/token",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "smartpark-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "conducteur1"
+                },
+                {
+                  "key": "password",
+                  "value": "conducteur1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2 - Parkings de Tunis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Au moins un parking', () => pm.expect(pm.response.json().totalElements).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/parkings?city=Tunis",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3 - Parkings proches, triés par distance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Triés par distance', () => { const d = pm.response.json().content.map(p => p.distanceKm); pm.expect(d).to.eql([...d].sort((a, b) => a - b)); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/parkings?lat=36.80&lng=10.18&radiusKm=10",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4 - Détails de parking-1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Tarifs et horaires', () => { const p = pm.response.json(); pm.expect(p.tariffs.length).to.be.above(0); pm.expect(p.openingHours.length).to.eql(7); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/parkings/parking-1",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5 - Disponibilité dans l'heure",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Ouvert', () => pm.expect(pm.response.json().open).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/parkings/parking-1/availability",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6 - Places de parking-1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set('spotId', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/parkings/parking-1/spots",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Capteur",
+      "item": [
+        {
+          "name": "7 - Token du capteur (client_credentials)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set('sensorToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/smartpark/protocol/openid-connect/token",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials"
+                },
+                {
+                  "key": "client_id",
+                  "value": "smartpark-sensor"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "sensor-secret-dev"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "8 - Place occupée",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const h = ms => new Date(Date.now() + 3600000 + (ms || 0)).toISOString().slice(0, 19);",
+                  "pm.collectionVariables.set('eventId', 'evt-' + Date.now());",
+                  "pm.collectionVariables.set('mesure', h());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('APPLIED', () => pm.expect(pm.response.json().result).to.eql('APPLIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/sensors/occupancy",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sensorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"eventId\": \"{{eventId}}\", \"parkingId\": \"parking-1\", \"spotId\": \"{{spotId}}\", \"occupied\": true, \"timestamp\": \"{{mesure}}\", \"source\": \"SIMULATOR\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "9 - Même événement : doublon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('DUPLICATE', () => pm.expect(pm.response.json().result).to.eql('DUPLICATE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/sensors/occupancy",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sensorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"eventId\": \"{{eventId}}\", \"parkingId\": \"parking-1\", \"spotId\": \"{{spotId}}\", \"occupied\": true, \"timestamp\": \"{{mesure}}\", \"source\": \"SIMULATOR\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10 - Place libérée",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const h = ms => new Date(Date.now() + 3600000 + (ms || 0)).toISOString().slice(0, 19);",
+                  "pm.collectionVariables.set('eventId', 'evt-' + Date.now());",
+                  "pm.collectionVariables.set('mesure', h());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('APPLIED', () => pm.expect(pm.response.json().result).to.eql('APPLIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/sensors/occupancy",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sensorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"eventId\": \"{{eventId}}\", \"parkingId\": \"parking-1\", \"spotId\": \"{{spotId}}\", \"occupied\": false, \"timestamp\": \"{{mesure}}\", \"source\": \"SIMULATOR\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrateur",
+      "item": [
+        {
+          "name": "11 - Se connecter (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloak}}/realms/smartpark/protocol/openid-connect/token",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "smartpark-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "admin"
+                },
+                {
+                  "key": "password",
+                  "value": "admin"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "12 - Créer un parking",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('suffixe', Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('parkingId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/parkings",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Parking Postman {{suffixe}}\",\n  \"address\": \"Rue de la Démo, 4\",\n  \"city\": \"Bizerte\",\n  \"latitude\": 37.2746,\n  \"longitude\": 9.8739,\n  \"totalCapacity\": 2,\n  \"openingHours\": [\n    {\n      \"dayOfWeek\": \"MONDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"TUESDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"WEDNESDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"THURSDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"FRIDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"SATURDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"SUNDAY\",\n      \"closed\": true\n    }\n  ],\n  \"tariffs\": [\n    {\n      \"label\": \"STANDARD\",\n      \"pricePerHour\": 2.5,\n      \"dailyMaxPrice\": 20,\n      \"currency\": \"TND\"\n    }\n  ],\n  \"attributes\": {\n    \"couvert\": \"oui\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13 - Ajouter une place",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('newSpotId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/parkings/{{parkingId}}/spots",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spotNumber\": \"B-01\",\n  \"type\": \"STANDARD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14 - Numéro déjà utilisé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 409', () => pm.expect(pm.response.code).to.eql(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/parkings/{{parkingId}}/spots",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spotNumber\": \"B-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15 - Modifier le parking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Capacité 5', () => pm.expect(pm.response.json().totalCapacity).to.eql(5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/parkings/{{parkingId}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Parking Postman {{suffixe}}\",\n  \"address\": \"Rue de la Démo, 4\",\n  \"city\": \"Bizerte\",\n  \"latitude\": 37.2746,\n  \"longitude\": 9.8739,\n  \"totalCapacity\": 5,\n  \"openingHours\": [\n    {\n      \"dayOfWeek\": \"MONDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"TUESDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"WEDNESDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"THURSDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"FRIDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"SATURDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"SUNDAY\",\n      \"closed\": true\n    }\n  ],\n  \"tariffs\": [\n    {\n      \"label\": \"STANDARD\",\n      \"pricePerHour\": 2.5,\n      \"dailyMaxPrice\": 20,\n      \"currency\": \"TND\"\n    }\n  ],\n  \"attributes\": {\n    \"couvert\": \"oui\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "16 - Mettre la place hors service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('OUT_OF_SERVICE', () => pm.expect(pm.response.json().status).to.eql('OUT_OF_SERVICE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/spots/{{newSpotId}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"STANDARD\",\n  \"outOfService\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "17 - Supprimer la place",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.expect(pm.response.code).to.eql(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gateway}}/api/spots/{{newSpotId}}",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "18 - Désactiver le parking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Désactivé', () => pm.expect(pm.response.json().active).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/parkings/{{parkingId}}/status",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sécurité et erreurs",
+      "item": [
+        {
+          "name": "19 - Sans token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 401', () => pm.expect(pm.response.code).to.eql(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/parkings",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "20 - Conducteur qui crée un parking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.expect(pm.response.code).to.eql(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/parkings",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Parking Postman {{suffixe}}\",\n  \"address\": \"Rue de la Démo, 4\",\n  \"city\": \"Bizerte\",\n  \"latitude\": 37.2746,\n  \"longitude\": 9.8739,\n  \"totalCapacity\": 2,\n  \"openingHours\": [\n    {\n      \"dayOfWeek\": \"MONDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"TUESDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"WEDNESDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"THURSDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"FRIDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"SATURDAY\",\n      \"openTime\": \"07:00\",\n      \"closeTime\": \"22:00\",\n      \"closed\": false\n    },\n    {\n      \"dayOfWeek\": \"SUNDAY\",\n      \"closed\": true\n    }\n  ],\n  \"tariffs\": [\n    {\n      \"label\": \"STANDARD\",\n      \"pricePerHour\": 2.5,\n      \"dailyMaxPrice\": 20,\n      \"currency\": \"TND\"\n    }\n  ],\n  \"attributes\": {\n    \"couvert\": \"oui\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "21 - Conducteur qui se fait passer pour un capteur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 403', () => pm.expect(pm.response.code).to.eql(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/sensors/occupancy",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"eventId\": \"{{eventId}}\", \"parkingId\": \"parking-1\", \"spotId\": \"{{spotId}}\", \"occupied\": true, \"timestamp\": \"{{mesure}}\", \"source\": \"SIMULATOR\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "22 - Parking inconnu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.expect(pm.response.code).to.eql(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/parkings/inconnu",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "23 - Période incohérente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 400', () => pm.expect(pm.response.code).to.eql(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/parkings/parking-1/availability?start=2030-01-15T12:00:00&end=2030-01-15T09:00:00",
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "24 - Blocage interdit par la Gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 404', () => pm.expect(pm.response.code).to.eql(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/parkings/parking-1/holds",
+            "description": "Endpoint interne : seul MS4 l'appelle, via OpenFeign.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "keycloak",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "sensorToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "spotId",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "mesure",
+      "value": ""
+    },
+    {
+      "key": "suffixe",
+      "value": ""
+    },
+    {
+      "key": "parkingId",
+      "value": ""
+    },
+    {
+      "key": "newSpotId",
+      "value": ""
+    }
+  ]
+}
