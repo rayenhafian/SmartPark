@@ -1,0 +1,44 @@
+spring:
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:parking_test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8080/realms/smartpark
+
+eureka:
+  client:
+    enabled: false
+
+parking:
+  timezone: Africa/Tunis
+  immediate-window: 5m
+  cleanup-delay-ms: 3600000
+  outbox-delay-ms: 3600000
+  demo-data: true
+
+logging:
+  file:
+    name: target/tests.log
+
+management:
+  endpoint:
+    health:
+      show-details: always
+  health:
+    rabbit:
+      enabled: false
